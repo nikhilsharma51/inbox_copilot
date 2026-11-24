@@ -7,8 +7,7 @@ type BadgeTone =
   | 'terracotta'
   | 'sage'
   | 'ink'
-  | 'paper'
-  | 'surface'
+  | 'cream'
   | 'default';
 
 interface BadgeProps {
@@ -18,13 +17,12 @@ interface BadgeProps {
 }
 
 const toneStyles: Record<BadgeTone, string> = {
-  forest: 'bg-forest/10 text-forest border border-forest/30',
-  terracotta: 'bg-terracotta/10 text-terracotta border border-terracotta/30',
-  sage: 'bg-sage/10 text-sage border border-sage/30',
-  ink: 'bg-ink/10 text-ink border border-ink/30',
-  paper: 'bg-paper/10 text-paper border border-paper/30',
-  surface: 'bg-surface/10 text-surface border border-surface/30',
-  default: 'bg-surface text-ink border border-ink/20',
+  forest: 'bg-sage text-forest border border-sage',
+  terracotta: 'bg-cream text-terracotta border border-cream',
+  sage: 'bg-sage text-forest border border-sage',
+  ink: 'bg-surface-muted text-ink border border-line',
+  cream: 'bg-cream text-terracotta border border-cream',
+  default: 'bg-surface text-ink border border-line',
 };
 
 export function Badge({
@@ -33,7 +31,7 @@ export function Badge({
   className = '',
 }: BadgeProps) {
   const baseStyles =
-    'inline-flex items-center px-3 py-1 text-sm font-medium rounded-full';
+    'inline-flex items-center px-3 py-1.5 text-xs font-semibold rounded-control';
 
   const combinedClassName = [
     baseStyles,

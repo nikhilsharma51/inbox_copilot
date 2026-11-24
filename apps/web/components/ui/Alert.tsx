@@ -13,10 +13,10 @@ interface AlertProps {
 }
 
 const typeStyles: Record<AlertType, string> = {
-  info: 'bg-forest/10 border-forest/30 text-forest',
-  error: 'bg-terracotta/10 border-terracotta/30 text-terracotta',
-  warning: 'bg-sage/10 border-sage/30 text-sage',
-  success: 'bg-sage/10 border-sage/30 text-sage',
+  info: 'bg-surface-muted border-line text-ink',
+  error: 'bg-cream border-cream text-terracotta',
+  warning: 'bg-cream border-cream text-terracotta',
+  success: 'bg-sage border-sage text-forest',
 };
 
 const typeIcons: Record<AlertType, string> = {
@@ -34,7 +34,7 @@ export function Alert({
   className = '',
 }: AlertProps) {
   const baseStyles =
-    'flex items-start gap-3 border rounded-lg p-4 relative pr-10 animate-in fade-in slide-in-from-top-2';
+    'flex items-start gap-4 border rounded-card p-4 relative animate-in fade-in slide-in-from-top-2';
 
   const combinedClassName = [baseStyles, typeStyles[type], className]
     .filter(Boolean)
@@ -42,15 +42,17 @@ export function Alert({
 
   return (
     <div className={combinedClassName} role="alert">
-      <span className="text-lg mt-0.5">{typeIcons[type]}</span>
+      <span className="text-lg flex-shrink-0 mt-0.5">{typeIcons[type]}</span>
       <div className="flex-1 min-w-0">
-        {title && <div className="font-semibold">{title}</div>}
-        <div className={title ? 'text-sm mt-1' : 'text-sm'}>{message}</div>
+        {title && <div className="font-semibold text-sm text-ink">{title}</div>}
+        <div className={`${title ? 'text-sm mt-1' : 'text-sm'} text-ink-soft`}>
+          {message}
+        </div>
       </div>
       {onDismiss && (
         <button
           onClick={onDismiss}
-          className="absolute top-4 right-4 p-1 hover:opacity-60 transition-opacity"
+          className="flex-shrink-0 p-1 hover:opacity-60 transition-opacity text-ink text-lg"
           aria-label="Dismiss"
         >
           ✕

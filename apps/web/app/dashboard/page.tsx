@@ -1,305 +1,107 @@
-"use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { useAuth } from "@/lib/auth_context";
-import { MOCK_THREADS , MOCK_DETAILS } from "@/data/mock_threads";
-import type { Draft } from "@/types/api-types";
+'use client';
 
-type View = "inbox" | "drafts";
-type Filter = "all" | "needs_reply" | "priority";
-
-function needsReply(value: string) {
-    return ["true", "yes", "1", "needs_reply"].includes(
-        value.trim().toLowerCase()
-    );
-}
-
-function priorityLabel(value: string) {
-    const normalized = value.trim().toLowerCase();
-    if (["high", "urgent", "critical"].includes(normalized)) return "High priority";
-    if (["medium", "normal"].includes(normalized)) return "Normal";
-    if (["low"].includes(normalized)) return "Low priority";
-    return value || "Unclassified";
-}
-
-function formatDate(value: string) {
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return "";
-
-    const now = new Date();
-    const sameDay = date.toDateString() === now.toDateString();
-
-    if (sameDay) {
-        return date.toLocaleTimeString([], {
-            hour: "numeric",
-            minute: "2-digit",
-        });
-    }
-
-    return date.toLocaleDateString([], {
-        month: "short",
-        day: "numeric",
-    });
-}
-
-function initials(value: string) {
-    return value
-        .split(/[\s@.]+/)
-        .filter(Boolean)
-        .slice(0, 2)
-        .map((part) => part[0].toUpperCase())
-        .join("");
-}
+import { Spinner, EmptyState } from '@/components/ui';
+import { Inbox, RefreshCw, ArrowRight } from 'lucide-react';
 
 export default function DashboardPage() {
-    const { user, isLoading, logout } = useAuth();
+  const isLoading = false;
 
-    const [view, setView] = useState<View>("inbox");
-    const [filter, setFilter] = useState<Filter>("all");
-    const [search, setSearch] = useState("");
-    const [selectedId, setSelectedId] = useState(MOCK_THREADS[0].id);
-    const [draftsByThread, setDraftsByThread] = useState<Record<string, Draft[]>>(
-        () =>
-            Object.fromEntries(
-                Object.entries(MOCK_DETAILS).map(([id, detail]) => [id, detail.drafts])
-            )
-    );
-    const [draftBody, setDraftBody] = useState("");
-    const [editingDraft, setEditingDraft] = useState(false);
-    const [savedMessage, setSavedMessage] = useState("");
+  return (
+    <main className="min-h-full flex-1 bg-[#F7F6F0] px-5 py-8 md:px-8 md:py-10">
+      <div className="mx-auto max-w-content">
+        {/* Page Header */}
+        <header className="mb-10 md:mb-12">
+          <p className="mb-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#858B80]">
+            Your inbox
+          </p>
 
-    const selectedThread = MOCK_THREADS.find((thread) => thread.id === selectedId);
-    const selectedDetail = MOCK_DETAILS[selectedId];
-    const selectedDraft = (draftsByThread[selectedId] ?? []).find(
-        (draft) => draft.status === "draft"
-    );
+          <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
+            <div>
+              <h1 className="font-serif text-[38px] leading-[1.12] tracking-[-1.2px] text-[#263B32] md:text-[48px]">
+                Conversations
+              </h1>
 
-    useEffect(() => {
-        setDraftBody(selectedDraft?.body ?? "");
-        setEditingDraft(false);
-        setSavedMessage("");
-    }, [selectedId, selectedDraft?.body]);
+              <p className="mt-3 max-w-xl text-[14px] leading-7 text-[#68776C]">
+                Your emails, sorted and ready for action.
+              </p>
+            </div>
 
-    const filteredThreads = useMemo(() => {
-        return MOCK_THREADS.filter((thread) => {
-            const hasDraft = (draftsByThread[thread.id] ?? []).some(
-                (draft) => draft.status === "draft"
-            );
+            <div className="flex items-center gap-2 text-[11px] text-[#858B80]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#A8B6A2]" />
+              <span>Inbox overview</span>
+            </div>
+          </div>
+        </header>
 
-            if (view === "drafts" && !hasDraft) return false;
-            if (filter === "needs_reply" && !needsReply(thread.needs_reply)) return false;
-            if (
-                filter === "priority" &&
-                !["high", "urgent", "critical"].includes(thread.priority.toLowerCase())
-            ) {
-                return false;
-            }
+        {/* Thread List */}
+        <section
+          aria-label="Email conversations"
+          className="overflow-hidden rounded-[16px] border border-[#E5E3D9] bg-[#FFFDF8] shadow-[0_2px_10px_rgba(38,59,50,0.025)]"
+        >
+          {/* Section Header */}
+          <div className="flex items-center justify-between border-b border-[#E5E3D9] px-5 py-4 md:px-7">
+            <div className="flex items-center gap-2.5">
+              <Inbox
+                size={17}
+                strokeWidth={1.7}
+                className="text-[#52645A]"
+              />
+              <h2 className="text-[13px] font-semibold text-[#354F42]">
+                All conversations
+              </h2>
+            </div>
 
-            const query = search.trim().toLowerCase();
-            if (!query) return true;
+            <span className="rounded-md bg-[#F0EFE8] px-2.5 py-1 text-[10px] font-medium text-[#858B80]">
+              All mail
+            </span>
+          </div>
 
-            return [
-                thread.sender,
-                thread.subject,
-                thread.summary ?? "",
-            ].some((value) => value.toLowerCase().includes(query));
-        });
-    }, [view, filter, search, draftsByThread]);
+          {isLoading ? (
+            <div className="flex min-h-[360px] flex-col items-center justify-center gap-4 px-6">
+              <Spinner size="lg" />
+              <p className="text-[13px] text-[#68776C]">
+                Loading your conversations...
+              </p>
+            </div>
+          ) : (
+            <div className="flex min-h-[390px] flex-col items-center justify-center px-6 py-16 text-center">
+              <div className="mb-6 flex h-14 w-14 items-center justify-center rounded-2xl border border-[#E5E3D9] bg-[#F7F6F0]">
+                <Inbox
+                  size={25}
+                  strokeWidth={1.5}
+                  className="text-[#52645A]"
+                />
+              </div>
 
-    function saveDraft() {
-        if (!selectedDraft) return;
+              <h3 className="font-serif text-[25px] tracking-[-0.4px] text-[#263B32]">
+                No conversations yet
+              </h3>
 
-        setDraftsByThread((current) => ({
-            ...current,
-            [selectedId]: (current[selectedId] ?? []).map((draft) =>
-                draft.id === selectedDraft.id ? { ...draft, body: draftBody } : draft
-            ),
-        }));
+              <p className="mt-2 max-w-sm text-[13px] leading-6 text-[#858B80]">
+                Your inbox is waiting. Sync your Gmail account to bring your
+                recent conversations here.
+              </p>
 
-        setEditingDraft(false);
-        setSavedMessage("Draft changes saved locally");
-    }
+              <button
+                type="button"
+                onClick={() => {
+                  console.log('Sync action - to be implemented');
+                }}
+                className="mt-7 inline-flex min-h-11 items-center gap-2.5 rounded-[9px] bg-[#354F42] px-5 py-2.5 text-[12px] font-medium text-[#FFFDF8] transition-colors duration-150 hover:bg-[#293F35] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#354F42] focus-visible:ring-offset-2"
+              >
+                <RefreshCw size={14} strokeWidth={1.8} />
+                Sync inbox
+                <ArrowRight size={14} strokeWidth={1.8} />
+              </button>
 
-    function selectView(nextView: View) {
-        setView(nextView);
-        setFilter("all");
-    }
-
-    if (isLoading) {
-        return <main className="grid min-h-screen place-items-center bg-[#F7F6F0] text-[#52645A]">Preparing your inbox...</main>;
-    }
-
-    const draftCount = Object.values(draftsByThread).flat().filter((d) => d.status === "draft").length;
-
-    return (
-        <main className="min-h-screen bg-[#F7F6F0] text-[#263B32] [font-family:Inter,Geist,ui-sans-serif,system-ui,sans-serif]">
-            <header className="sticky top-0 z-20 flex min-h-[72px] flex-wrap items-center gap-6 border-b border-[#E5E3D9] bg-[#F7F6F0]/95 px-5 backdrop-blur md:px-8 xl:px-[max(2rem,calc((100vw-1240px)/2))]">
-                <a className="flex shrink-0 items-center gap-2.5 text-lg font-semibold tracking-[-0.05em] text-[#263B32]" href="/dashboard" aria-label="Inbox Copilot home">
-                    <span className="grid size-8 place-items-center rounded-lg bg-[#354F42] font-serif text-xl text-white">i.</span>
-                    <span>inbox<span className="font-normal text-[#858B80]">copilot</span></span>
-                </a>
-
-                <nav className="order-3 flex h-11 w-full items-stretch gap-6 sm:order-none sm:ml-8 sm:w-auto" aria-label="Main navigation">
-                    <button className={`relative px-1 text-sm transition-colors hover:text-[#263B32] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#354F42] ${view === "inbox" ? "font-semibold text-[#263B32] after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-[#354F42]" : "text-[#858B80]"}`} onClick={() => selectView("inbox")}>Inbox</button>
-                    <button className={`relative flex items-center gap-2 px-1 text-sm transition-colors hover:text-[#263B32] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#354F42] ${view === "drafts" ? "font-semibold text-[#263B32] after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-[#354F42]" : "text-[#858B80]"}`} onClick={() => selectView("drafts")}>
-                        Drafts <span className="rounded-full bg-[#F0EFE8] px-2 py-0.5 text-xs text-[#52645A]">{draftCount}</span>
-                    </button>
-                </nav>
-
-                <div className="ml-auto flex min-w-0 items-center gap-3 text-sm">
-                    <span className="hidden max-w-[220px] truncate text-[#858B80] md:inline">{user?.email ?? "Your account"}</span>
-                    <button className="rounded-lg border border-[#E5E3D9] bg-white px-3 py-2 text-sm text-[#52645A] transition-colors hover:bg-[#F0EFE8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#354F42]" onClick={() => void logout()}>Sign out</button>
-                </div>
-            </header>
-
-            <section className="mx-auto max-w-[1240px] px-5 pb-8 pt-10 md:px-8 md:pt-14">
-                <div className="mb-8 flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
-                    <div>
-                        <p className="mb-3 text-xs font-semibold tracking-[0.12em] text-[#858B80]">YOUR PERSONAL INBOX</p>
-                        <h1 className="font-serif text-4xl leading-[1.05] tracking-[-0.035em] text-[#263B32] sm:text-5xl">{view === "inbox" ? "A little more order." : "Your drafts."}</h1>
-                        <p className="mt-3 max-w-xl text-[15px] leading-7 text-[#52645A]">{view === "inbox" ? "The important conversations, without the noise." : "Responses prepared for you. Review before anything gets sent."}</p>
-                    </div>
-                    <div className="inline-flex items-center gap-2 self-start rounded-full border border-[#E5E3D9] bg-white/70 px-3 py-2 text-xs text-[#52645A] sm:self-auto">
-                        <span className="size-2 rounded-full bg-[#C8795D]" />
-                        Sample inbox · demo data
-                    </div>
-                </div>
-
-                <section className="mb-7 flex flex-col gap-3 rounded-2xl border border-[#E5E3D9] bg-[#F0EFE8] px-5 py-4 sm:flex-row sm:items-center sm:justify-between" aria-label="How Inbox Copilot works">
-                    <div className="flex items-center gap-2 text-sm font-semibold text-[#263B32]"><span className="text-lg text-[#C8795D]">✳</span> Behind the inbox</div>
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-[#52645A]">
-                        <span>Mail received</span><span className="text-[#858B80]">→</span><span>Context sorted</span><span className="text-[#858B80]">→</span><span>Replies prepared</span>
-                    </div>
-                    <span className="text-xs text-[#858B80]">You stay in control</span>
-                </section>
-
-                <section className="grid min-h-[680px] overflow-hidden rounded-2xl border border-[#E5E3D9] bg-white shadow-[0_8px_28px_rgba(38,59,50,0.04)] lg:grid-cols-[minmax(310px,0.82fr)_minmax(0,1.6fr)]">
-                    <aside className="flex min-h-[420px] flex-col border-b border-[#E5E3D9] lg:border-b-0 lg:border-r">
-                        <div className="flex items-end justify-between px-5 pb-4 pt-6 md:px-6">
-                            <div>
-                                <p className="mb-1.5 text-[11px] font-semibold tracking-[0.1em] text-[#858B80]">{view === "inbox" ? "YOUR MAIL" : "PREPARED RESPONSES"}</p>
-                                <h2 className="font-serif text-2xl tracking-[-0.02em]">{view === "inbox" ? "Conversations" : "Draft queue"}</h2>
-                            </div>
-                            <span className="rounded-full bg-[#F0EFE8] px-2.5 py-1 text-xs tabular-nums text-[#52645A]">{filteredThreads.length}</span>
-                        </div>
-
-                        <label className="mx-5 flex h-11 items-center gap-2 rounded-lg border border-[#E5E3D9] bg-white px-3 text-[#858B80] transition focus-within:border-[#354F42] focus-within:ring-2 focus-within:ring-[#DCE6D9] md:mx-6">
-                            <span aria-hidden="true" className="text-xl">⌕</span>
-                            <input className="min-w-0 flex-1 bg-transparent text-sm text-[#263B32] outline-none placeholder:text-[#858B80]" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search conversations" aria-label="Search conversations" />
-                            {search && <button className="text-lg text-[#858B80] hover:text-[#263B32]" onClick={() => setSearch("")} aria-label="Clear search">×</button>}
-                        </label>
-
-                        <div className="flex gap-1 overflow-x-auto px-5 py-4 md:px-6">
-                            {(["all", "needs_reply", "priority"] as Filter[]).map((item) => (
-                                <button key={item} className={`shrink-0 rounded-lg px-3 py-2 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#354F42] ${filter === item ? "bg-[#DCE6D9] text-[#263B32]" : "text-[#52645A] hover:bg-[#F0EFE8]"}`} onClick={() => setFilter(item)}>
-                                    {item === "all" ? "All" : item === "needs_reply" ? "Needs reply" : "Priority"}
-                                </button>
-                            ))}
-                        </div>
-
-                        <div className="flex-1">
-                            {filteredThreads.map((thread) => {
-                                const hasDraft = (draftsByThread[thread.id] ?? []).some((draft) => draft.status === "draft");
-                                const isSelected = thread.id === selectedId;
-                                const isHighPriority = ["high", "urgent", "critical"].includes(thread.priority.toLowerCase());
-                                return (
-                                    <button key={thread.id} className={`block w-full border-t border-[#E5E3D9] border-l-[3px] px-5 py-4 text-left transition-colors hover:bg-[#F7F6F0] focus-visible:relative focus-visible:outline-2 focus-visible:outline-[#354F42] md:px-6 ${isSelected ? "border-l-[#354F42] bg-[#F7F6F0]" : "border-l-transparent bg-white"}`} onClick={() => setSelectedId(thread.id)}>
-                                        <div className="mb-1.5 flex items-start justify-between gap-3">
-                                            <span className={`min-w-0 truncate text-sm ${needsReply(thread.needs_reply) ? "font-semibold text-[#263B32]" : "font-medium text-[#52645A]"}`}>{thread.sender}</span>
-                                            <span className="shrink-0 pt-0.5 text-[11px] text-[#858B80]">{formatDate(thread.created_at)}</span>
-                                        </div>
-                                        <div className="mb-1 truncate text-[13px] font-medium text-[#263B32]">{thread.subject}</div>
-                                        <div className="mb-3">
-                                            <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#858B80]">AI summary</span>
-                                            <p className="mt-1 line-clamp-2 text-xs leading-5 text-[#52645A]">{thread.summary}</p>
-                                        </div>
-                                        <div className="flex flex-wrap gap-1.5">
-                                            {needsReply(thread.needs_reply) && <span className="rounded-md bg-[#EEE9DA] px-2 py-1 text-[10px] font-medium text-[#765A36]">Needs reply</span>}
-                                            {hasDraft && <span className="rounded-md bg-[#DCE6D9] px-2 py-1 text-[10px] font-medium text-[#354F42]">Draft ready</span>}
-                                            {isHighPriority && <span className="rounded-md bg-[#F5E6DF] px-2 py-1 text-[10px] font-medium text-[#A45E45]">Priority</span>}
-                                        </div>
-                                    </button>
-                                );
-                            })}
-                            {filteredThreads.length === 0 && <div className="px-6 py-12 text-center"><p className="font-serif text-xl text-[#263B32]">Nothing here.</p><p className="mt-1 text-sm text-[#858B80]">Try another search or filter.</p></div>}
-                        </div>
-                    </aside>
-
-                    <section className="min-w-0 bg-white">
-                        {selectedThread && selectedDetail ? (
-                            <div className="flex h-full flex-col">
-                                <div className="border-b border-[#E5E3D9] px-5 py-6 md:px-8 md:py-7">
-                                    <div className="mb-3 flex items-center justify-between gap-3">
-                                        <span className="text-[11px] font-semibold tracking-[0.1em] text-[#858B80]">CONVERSATION</span>
-                                        <span className="text-xs text-[#858B80]">{formatDate(selectedThread.created_at)}</span>
-                                    </div>
-                                    <h2 className="break-words font-serif text-2xl leading-tight tracking-[-0.025em] text-[#263B32] sm:text-3xl">{selectedThread.subject}</h2>
-                                    <div className="mt-5 flex items-center gap-3 text-sm text-[#52645A]">
-                                        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-[#DCE6D9] text-xs font-semibold text-[#354F42]">{initials(selectedThread.sender)}</span>
-                                        <span className="font-medium text-[#263B32]">{selectedThread.sender}</span><span className="text-[#858B80]">·</span><span className="text-[#858B80]">to you</span>
-                                    </div>
-                                </div>
-
-                                <div className="space-y-5 px-5 py-6 md:px-8 md:py-7">
-                                    {selectedDetail.messages.map((message, index) => (
-                                        <article key={`${selectedId}-${index}`} className={`rounded-xl px-4 py-4 md:px-5 ${message.is_from_me ? "ml-4 bg-[#F0EFE8] sm:ml-10" : "mr-4 bg-white sm:mr-10"}`}>
-                                            <div className="mb-3 flex items-center justify-between gap-3">
-                                                <strong className="text-xs font-semibold text-[#263B32]">{message.is_from_me ? "You" : message.sender}</strong>
-                                                <span className="text-[11px] text-[#858B80]">{message.date ? formatDate(message.date) : ""}</span>
-                                            </div>
-                                            <div className="whitespace-pre-wrap text-sm leading-7 text-[#52645A]">{message.body}</div>
-                                        </article>
-                                    ))}
-                                </div>
-
-                                {selectedDraft ? (
-                                    <section className="mx-5 mb-6 mt-auto rounded-xl border border-[#DCE6D9] bg-[#F7F8F4] p-5 md:mx-8 md:p-6">
-                                        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-                                            <div className="flex items-center gap-3">
-                                                <span className="grid size-9 place-items-center rounded-lg bg-[#DCE6D9] text-lg text-[#354F42]">✳</span>
-                                                <div><strong className="block text-sm font-semibold text-[#263B32]">Reply prepared</strong><span className="mt-0.5 block text-xs text-[#858B80]">AI-generated suggestion · Not sent</span></div>
-                                            </div>
-                                            <span className="rounded-md border border-[#E5E3D9] bg-white px-2.5 py-1 text-[10px] font-semibold tracking-[0.08em] text-[#52645A]">DRAFT</span>
-                                        </div>
-                                        <div className="mb-4 flex flex-wrap items-center gap-2 border-b border-[#E5E3D9] pb-3 text-xs">
-                                            <span className="font-semibold tracking-wide text-[#858B80]">TO</span><strong className="text-[#263B32]">{selectedDraft.to_addr}</strong>
-                                        </div>
-                                        {editingDraft ? (
-                                            <textarea className="min-h-48 w-full resize-y rounded-lg border border-[#E5E3D9] bg-white p-4 text-sm leading-7 text-[#263B32] outline-none transition focus:border-[#354F42] focus:ring-2 focus:ring-[#DCE6D9]" value={draftBody} onChange={(event) => setDraftBody(event.target.value)} aria-label="Edit suggested reply" />
-                                        ) : (
-                                            <p className="whitespace-pre-wrap text-sm leading-7 text-[#52645A]">{selectedDraft.body}</p>
-                                        )}
-                                        {selectedDraft.warnings.length > 0 && <div className="mt-4 rounded-lg border border-[#E8D8B9] bg-[#EEE9DA] px-3 py-2 text-xs leading-5 text-[#765A36]">Review: {selectedDraft.warnings.join(" · ")}</div>}
-                                        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#E5E3D9] pt-4">
-                                            <span aria-live="polite" className="text-xs text-[#858B80]">{savedMessage || "Review and edit before sending"}</span>
-                                            <div className="flex gap-2">
-                                                {editingDraft ? (
-                                                    <>
-                                                        <button className="min-h-10 rounded-lg border border-[#E5E3D9] bg-white px-4 text-sm font-medium text-[#263B32] transition hover:bg-[#F0EFE8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#354F42]" onClick={() => { setDraftBody(selectedDraft.body); setEditingDraft(false); }}>Cancel</button>
-                                                        <button className="min-h-10 rounded-lg bg-[#354F42] px-4 text-sm font-medium text-white transition hover:-translate-y-px hover:bg-[#293F35] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#354F42]" onClick={saveDraft}>Save changes</button>
-                                                    </>
-                                                ) : (
-                                                    <button className="min-h-10 rounded-lg border border-[#E5E3D9] bg-white px-4 text-sm font-medium text-[#263B32] transition hover:bg-[#F0EFE8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#354F42]" onClick={() => setEditingDraft(true)}>Edit draft</button>
-                                                )}
-                                            </div>
-                                        </div>
-                                    </section>
-                                ) : (
-                                    <div className="mx-5 mb-6 mt-auto flex items-start gap-3 rounded-xl bg-[#F0EFE8] p-5 md:mx-8">
-                                        <span className="text-xl text-[#858B80]">↳</span><div><strong className="text-sm font-semibold text-[#263B32]">No reply draft yet</strong><p className="mt-1 text-xs leading-5 text-[#52645A]">A suggested response will appear here when one is prepared.</p></div>
-                                    </div>
-                                )}
-                            </div>
-                        ) : (
-                            <div className="grid min-h-[500px] place-content-center px-6 text-center"><span className="text-2xl text-[#858B80]">←</span><h2 className="mt-3 font-serif text-2xl">Select a conversation</h2><p className="mt-2 text-sm text-[#858B80]">Choose an email to read it here.</p></div>
-                        )}
-                    </section>
-                </section>
-
-                <footer className="flex flex-col gap-2 px-1 pt-6 text-xs text-[#858B80] sm:flex-row sm:items-center sm:justify-between">
-                    <span className="font-medium text-[#52645A]">Inbox Copilot</span><span>AI handles the sorting. You make the decisions.</span>
-                </footer>
-            </section>
-        </main>
-    );
+              <p className="mt-4 text-[10px] text-[#A0A195]">
+                Your emails stay yours. You remain in control.
+              </p>
+            </div>
+          )}
+        </section>
+      </div>
+    </main>
+  );
 }

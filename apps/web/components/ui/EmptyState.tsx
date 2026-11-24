@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { Button } from './Button';
 
 interface EmptyStateProps {
   icon?: string;
@@ -20,20 +21,17 @@ export function EmptyState({
   action,
   className = '',
 }: EmptyStateProps) {
-  const baseStyles = 'flex flex-col items-center justify-center py-12 px-4 text-center';
+  const baseStyles = 'flex flex-col items-center justify-center py-20 px-6 text-center';
 
   return (
     <div className={`${baseStyles} ${className}`.trim()}>
-      <div className="text-5xl mb-4">{icon}</div>
-      <h3 className="text-lg font-semibold text-ink mb-2">{title}</h3>
-      <p className="text-sm text-ink/60 max-w-sm mb-6">{description}</p>
+      <div className="text-6xl mb-6">{icon}</div>
+      <h3 className="text-2xl font-serif text-ink mb-3 leading-tight">{title}</h3>
+      <p className="text-base text-ink-soft max-w-sm mb-8">{description}</p>
       {action && (
-        <button
-          onClick={action.onClick}
-          className="px-4 py-2 bg-forest text-white rounded-lg hover:bg-forest/90 transition-colors text-sm font-medium"
-        >
+        <Button onClick={action.onClick} variant="primary">
           {action.label}
-        </button>
+        </Button>
       )}
     </div>
   );
