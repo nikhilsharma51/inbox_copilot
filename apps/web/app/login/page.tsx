@@ -196,7 +196,7 @@ export default async function LoginPage({
                                         App currently in testing
                                     </p>
                                     <p className="mt-1 text-xs leading-5 text-[#858B80]">
-                                        Google may show an "unverified app" warning while this app
+                                        Google may show an &quot;unverified app&quot; warning while this app
                                         is in testing. Click Advanced, then Continue.
                                     </p>
                                 </div>

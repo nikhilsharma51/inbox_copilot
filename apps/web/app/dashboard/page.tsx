@@ -3,13 +3,22 @@
 
 import { useState, useRef } from 'react';
 import { Inbox } from 'lucide-react';
+import { Thread } from '@/lib/types';
 import { SyncButton } from '@/components/SyncButton';
+import { ClassifyButton } from '@/components/ClassifyButton';
 import { ThreadList } from '@/components/ThreadList';
 
 export default function DashboardPage() {
   const threadListRef = useRef<{ refetch: () => Promise<void> } | null>(null);
+  const [threads, setThreads] = useState<Thread[]>([]);
 
   const handleSyncComplete = async () => {
+    if (threadListRef.current?.refetch) {
+      await threadListRef.current.refetch();
+    }
+  };
+
+  const handleClassifyComplete = async () => {
     if (threadListRef.current?.refetch) {
       await threadListRef.current.refetch();
     }
@@ -41,6 +50,15 @@ export default function DashboardPage() {
           </div>
         </header>
 
+        <div className="mb-6 flex flex-wrap gap-4">
+          <div className="flex-1 min-w-[220px]">
+            <SyncButton onSyncComplete={handleSyncComplete} />
+          </div>
+          <div className="flex-1 min-w-[220px]">
+            <ClassifyButton threads={threads} onClassifyComplete={handleClassifyComplete} />
+          </div>
+        </div>
+
         <section
           aria-label="Email conversations"
           className="overflow-hidden rounded-card border border-line bg-surface shadow-soft"
@@ -62,10 +80,8 @@ export default function DashboardPage() {
             </span>
           </div>
 
-          <ThreadList ref={threadListRef} />
+          <ThreadList ref={threadListRef} onThreadsLoad={setThreads} />
         </section>
-
-        <SyncButton onSyncComplete={handleSyncComplete} />
       </div>
     </main>
   );

@@ -61,9 +61,9 @@ const apiClient = {
 
       const response = await fetch(url, options);
 
-      // Handle 401 - redirect to login
       if (response.status === 401) {
         if (typeof window !== 'undefined') {
+          // eslint-disable-next-line @next/next/no-location-assign-relative-destination
           window.location.href = '/login';
         }
         throw new APIError(401, 'Session expired');
@@ -143,8 +143,8 @@ export const api = {
 
   sync: async () => apiClient.post<SyncResult>('/api/sync'),
 
-  classify: async () =>
-    apiClient.post<{ status: string }>('/api/classify'),
+  classify: async (retryFailed?: boolean) =>
+    apiClient.post<{ status: string }>('/api/classify', retryFailed ? { retry_failed: true } : undefined),
 
   status: async () => apiClient.get<ClassifyStatus>('/api/status'),
 

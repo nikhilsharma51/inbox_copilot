@@ -38,7 +38,7 @@ export function Button({
   disabled,
   className = '',
   children,
-  asChild,
+  asChild, // eslint-disable-line @typescript-eslint/no-unused-vars
   ...props
 }: ButtonProps) {
   const baseStyles =

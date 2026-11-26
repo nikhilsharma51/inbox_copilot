@@ -4,20 +4,16 @@
 import { useState } from "react";
 import {
   ArrowDown,
-  ArrowRight,
   ArrowUpRight,
   Check,
-  ChevronDown,
   CircleHelp,
   Command,
-  FileText,
   Inbox,
   LockKeyhole,
   Mail,
   Menu,
   MessageSquareText,
   MoreHorizontal,
-  Plus,
   Search,
   Send,
   ShieldCheck,
@@ -105,8 +101,6 @@ export default function Home() {
   const [showAssistant, setShowAssistant] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);
 
-  const selectedEmail = emails.find((email) => email.id === activeEmail)!;
-
   const filteredEmails =
     activeFilter === "All mail"
       ? emails
@@ -185,7 +179,7 @@ export default function Home() {
               <br />
               <span className="italic text-[#8A987C]">a lot to say.</span>
               <br />
-              We'll help you
+              We&apos;ll help you
               <br />
               make sense of it.
             </h1>
@@ -408,7 +402,7 @@ export default function Home() {
         <div className="max-w-[600px]">
           <span className="text-[11px] font-semibold uppercase tracking-[2px] text-[#9B795F]">The actual problem</span>
           <h2 className="mt-5 font-serif text-[43px] leading-[1.13] tracking-[-1.8px] sm:text-[55px]">
-            Email shouldn't feel like another full-time job.
+            Email shouldn&apos;t feel like another full-time job.
           </h2>
           <p className="mt-5 max-w-[450px] text-[14px] leading-8 text-[#85877C]">
             Between opportunities, updates, deadlines and conversations,
@@ -425,7 +419,7 @@ export default function Home() {
             <h3 className="mt-7 text-[17px] font-semibold tracking-tight">Know what matters</h3>
             <p className="mt-3 text-[13px] leading-7 text-[#85877C]">
               Emails are classified into meaningful categories, summarized,
-              and prioritized so important messages don't disappear.
+              and prioritized so important messages don&apos;t disappear.
             </p>
             <div className="mt-7 border-t border-[#E9E7DD] pt-4 text-[10px] font-medium text-[#87927E]">
               01 / INTELLIGENT CLASSIFICATION
@@ -619,7 +613,7 @@ export default function Home() {
           <div>
             <span className="text-[11px] font-semibold uppercase tracking-[2px] text-[#9B795F]">Control stays with you</span>
             <h2 className="mt-5 max-w-[530px] font-serif text-[45px] leading-[1.15] tracking-[-1.8px] sm:text-[56px]">
-              Smart assistance shouldn't mean giving up control.
+              Smart assistance shouldn&apos;t mean giving up control.
             </h2>
             <p className="mt-5 max-w-[450px] text-[13px] leading-8 text-[#85877C]">
               Your inbox contains personal conversations. We designed Inbox

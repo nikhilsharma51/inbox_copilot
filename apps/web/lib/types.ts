@@ -45,14 +45,15 @@ export interface Draft {
 }
 
 export interface SyncResult {
-  new: number;
-  updated: number;
+  inserted?: number;
+  updated?: number;
 }
 
 export interface ClassifyStatus {
   running: boolean;
   classified: number;
   total: number;
+  failed?: number;
 }
 
 export interface Category {

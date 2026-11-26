@@ -503,7 +503,7 @@ function SidebarMenuButton({
   size = "default",
   tooltip,
   className,
-  asChild,
+  asChild, // eslint-disable-line @typescript-eslint/no-unused-vars
   ...props
 }: useRender.ComponentProps<"button"> &
   React.ComponentProps<"button"> & {
