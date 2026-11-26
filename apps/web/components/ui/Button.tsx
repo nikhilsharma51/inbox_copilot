@@ -2,14 +2,15 @@
 
 import React from 'react';
 
-type ButtonVariant = 'primary' | 'secondary' | 'danger';
-type ButtonSize = 'sm' | 'md' | 'lg';
+type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost';
+type ButtonSize = 'sm' | 'md' | 'lg' | 'icon-sm';
 
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
   size?: ButtonSize;
   isLoading?: boolean;
-  children: React.ReactNode;
+  children?: React.ReactNode;
+  asChild?: boolean;
 }
 
 const variantStyles: Record<ButtonVariant, string> = {
@@ -19,12 +20,15 @@ const variantStyles: Record<ButtonVariant, string> = {
     'bg-surface text-ink border border-line hover:bg-surface-muted active:bg-surface-muted disabled:opacity-50',
   danger:
     'bg-terracotta text-surface hover:opacity-90 active:opacity-80 disabled:opacity-50',
+  ghost:
+    'bg-transparent text-ink hover:bg-surface-muted active:bg-surface disabled:opacity-50',
 };
 
 const sizeStyles: Record<ButtonSize, string> = {
   sm: 'px-3 py-2 text-sm',
   md: 'px-4 py-2.5 text-base',
   lg: 'px-6 py-3 text-base',
+  'icon-sm': 'p-1.5 w-8 h-8',
 };
 
 export function Button({
@@ -34,6 +38,7 @@ export function Button({
   disabled,
   className = '',
   children,
+  asChild,
   ...props
 }: ButtonProps) {
   const baseStyles =

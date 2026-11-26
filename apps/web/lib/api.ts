@@ -113,6 +113,7 @@ const apiClient = {
   },
 };
 
+
 export const api = {
   auth: {
     getLoginUrl: () => `${API_URL}/api/auth/login`,
@@ -176,4 +177,4 @@ export const api = {
   },
 };
 
-export { APIError, friendlyMessage };
+export { APIError };

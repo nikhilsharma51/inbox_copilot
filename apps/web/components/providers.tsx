@@ -3,7 +3,7 @@
 
 import { ReactNode } from 'react';
 import { AuthProvider } from '@/lib/auth_context';
-import { ErrorBoundary } from '@/components/error-boundary';
+import { ErrorBoundary } from '@/components/error/error-boundary';
 
 export default function Providers({
     children,

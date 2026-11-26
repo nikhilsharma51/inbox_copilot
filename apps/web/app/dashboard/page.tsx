@@ -1,17 +1,23 @@
 
-export const instant = false;
+'use client';
 
-import { Spinner } from '@/components/ui';
+import { useState, useRef } from 'react';
 import { Inbox } from 'lucide-react';
 import { SyncButton } from '@/components/SyncButton';
+import { ThreadList } from '@/components/ThreadList';
 
 export default function DashboardPage() {
-  const isLoading = false;
+  const threadListRef = useRef<{ refetch: () => Promise<void> } | null>(null);
+
+  const handleSyncComplete = async () => {
+    if (threadListRef.current?.refetch) {
+      await threadListRef.current.refetch();
+    }
+  };
 
   return (
     <main className="min-h-full flex-1 bg-paper px-5 py-8 md:px-8 md:py-10">
       <div className="mx-auto max-w-content">
-        {/* Page Header */}
         <header className="mb-10 md:mb-12">
           <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-muted">
             Your inbox
@@ -35,12 +41,10 @@ export default function DashboardPage() {
           </div>
         </header>
 
-        {/* Thread List */}
         <section
           aria-label="Email conversations"
           className="overflow-hidden rounded-card border border-line bg-surface shadow-soft"
         >
-          {/* Section Header */}
           <div className="flex items-center justify-between border-b border-line px-5 py-4 md:px-7">
             <div className="flex items-center gap-2.5">
               <Inbox
@@ -58,40 +62,10 @@ export default function DashboardPage() {
             </span>
           </div>
 
-          {isLoading ? (
-            <div className="flex min-h-96 flex-col items-center justify-center gap-4 px-6">
-              <Spinner size="lg" />
-              <p className="text-sm text-ink-soft">
-                Loading your conversations...
-              </p>
-            </div>
-          ) : (
-            <div className="flex min-h-96 flex-col items-center justify-center px-6 py-16 text-center">
-              <div className="mb-6 flex h-14 w-14 items-center justify-center rounded-card border border-line bg-paper">
-                <Inbox
-                  size={25}
-                  strokeWidth={1.5}
-                  className="text-ink-soft"
-                />
-              </div>
-
-              <h3 className="font-serif text-2xl text-ink">
-                No conversations yet
-              </h3>
-
-              <p className="mt-2 max-w-sm text-sm leading-relaxed text-muted">
-                Your inbox is waiting. Sync your Gmail account to bring your
-                recent conversations here.
-              </p>
-
-              <SyncButton />
-
-              <p className="mt-4 text-xs text-muted">
-                Your emails stay yours. You remain in control.
-              </p>
-            </div>
-          )}
+          <ThreadList ref={threadListRef} />
         </section>
+
+        <SyncButton onSyncComplete={handleSyncComplete} />
       </div>
     </main>
   );

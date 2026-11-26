@@ -9,7 +9,6 @@ from ai_pipeline.preprocess import clean_email
 
 router = APIRouter(prefix="/api", tags=["threads"])
 
-
 def get_db():
     db = SessionLocal()
     try:

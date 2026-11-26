@@ -59,13 +59,15 @@ async def list_threads(request: Request, db: Session = Depends(get_db)):
     return [
         {
             "id": t.id,
-            "thread_id": t.gmail_thread_id,
+            "gmail_thread_id": t.gmail_thread_id,
             "subject": t.subject,
             "sender": t.sender,
+            "snippet": t.summary,
             "summary": t.summary,
             "status": t.status,
-            "created_at": t.created_at,
-            "updated_at": t.updated_at,
+            "last_message_at": t.updated_at.isoformat(),
+            "created_at": t.created_at.isoformat(),
+            "updated_at": t.updated_at.isoformat(),
             "needs_reply": t.needs_reply,
             "priority": t.priority,
             "confidence": t.confidence,
