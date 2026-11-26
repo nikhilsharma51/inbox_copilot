@@ -15,7 +15,6 @@ export function MobileDrawer({
   onClose,
   counts,
 }: MobileDrawerProps) {
-  // Prevent background scrolling while the drawer is open.
   useEffect(() => {
     if (!isOpen) return;
 
@@ -27,7 +26,6 @@ export function MobileDrawer({
     };
   }, [isOpen]);
 
-  // Close the drawer with Escape.
   useEffect(() => {
     if (!isOpen) return;
 
@@ -46,26 +44,24 @@ export function MobileDrawer({
 
   return (
     <>
-      {/* Backdrop */}
       <button
         type="button"
         aria-label="Close navigation menu"
         tabIndex={isOpen ? 0 : -1}
         onClick={onClose}
-        className={`fixed inset-0 z-30 bg-[#263B32]/25 backdrop-blur-[2px] transition-opacity duration-200 motion-reduce:transition-none md:hidden ${
+        className={`fixed inset-0 z-30 bg-ink/20 backdrop-blur-sm transition-opacity duration-200 md:hidden ${
           isOpen
             ? 'pointer-events-auto opacity-100'
             : 'pointer-events-none opacity-0'
         }`}
       />
 
-      {/* Drawer */}
       <aside
         role="dialog"
         aria-modal={isOpen ? 'true' : undefined}
         aria-label="Mobile navigation"
         aria-hidden={!isOpen}
-        className={`fixed bottom-0 left-0 top-16 z-40 w-64 border-r border-[#E5E3D9] bg-[#FFFDF8] shadow-[8px_0_30px_rgba(38,59,50,0.06)] transition-transform duration-200 ease-out motion-reduce:transition-none md:hidden ${
+        className={`fixed bottom-0 left-0 top-16 z-40 w-64 border-r border-line bg-surface shadow-soft transition-transform duration-200 ease-out md:hidden ${
           isOpen
             ? 'pointer-events-auto translate-x-0'
             : 'pointer-events-none -translate-x-full'

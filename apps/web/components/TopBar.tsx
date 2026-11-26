@@ -1,16 +1,9 @@
-
 'use client';
 
 import { useState } from 'react';
-import { useAuth } from '@/lib/auth_context';
 import Link from 'next/link';
-import {
-  Menu,
-  Settings,
-  LogOut,
-  LoaderCircle,
-  Inbox,
-} from 'lucide-react';
+import { Settings, LogOut, LoaderCircle, Inbox } from 'lucide-react';
+import { useAuth } from '@/lib/auth_context';
 
 interface TopBarProps {
   onMenuClick: () => void;
@@ -37,80 +30,71 @@ export function TopBar({ onMenuClick }: TopBarProps) {
   const initial = email.charAt(0).toUpperCase() || 'U';
 
   return (
-    <header className="sticky top-0 z-40 h-16 border-b border-[#E5E3D9] bg-[#F7F6F0]/95 backdrop-blur-sm">
-      <div className="flex h-full items-center justify-between px-5 md:px-8">
-
-        {/* Brand */}
-        <div className="flex items-center gap-3">
+    <header className="sticky top-0 z-40 flex h-16 shrink-0 items-center border-b border-line bg-surface/95 backdrop-blur-sm">
+      <div className="flex w-full items-center justify-between gap-4 px-4 md:px-6">
+        <div className="flex items-center gap-2">
           <button
-            type="button"
             onClick={onMenuClick}
-            className="flex h-10 w-10 items-center justify-center rounded-lg text-[#657467] transition-colors duration-150 hover:bg-[#EEEFE7] hover:text-[#263B32] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#354F42] md:hidden"
-            aria-label="Open navigation menu"
+            aria-label="Toggle folders"
+            className="md:hidden size-9 rounded-control text-muted hover:bg-surface-muted hover:text-ink focus-visible:ring-2 focus-visible:ring-forest"
           >
-            <Menu size={20} strokeWidth={1.7} />
+            ☰
           </button>
 
           <Link
             href="/dashboard"
-            className="group flex items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#354F42]"
             aria-label="Inbox Copilot home"
+            className="flex items-center gap-2.5 rounded-control px-1.5 py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest"
           >
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#263B32] text-[#F7F6F0] transition-colors duration-200 group-hover:bg-[#354F42]">
-              <Inbox size={19} strokeWidth={1.7} />
-            </div>
-
-            <span className="hidden text-[19px] font-semibold tracking-[-1px] text-[#263B32] sm:inline">
-              inbox<span className="font-normal text-[#9B9D8D]">copilot</span>
+            <span className="flex size-8 items-center justify-center rounded-control bg-ink text-surface">
+              <Inbox className="size-[17px]" strokeWidth={1.7} aria-hidden="true" />
+            </span>
+            <span className="hidden text-base font-semibold tracking-tight text-ink sm:inline">
+              Inbox Copilot
             </span>
           </Link>
         </div>
 
-        {/* Account controls */}
         {user && (
-          <div className="ml-auto flex items-center gap-2 sm:gap-4">
-
-            {/* Connected account */}
-            <div className="hidden min-w-0 items-center gap-2.5 sm:flex">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#DCE6D9] bg-[#E9EDE4] text-xs font-semibold text-[#354F42]">
+          <div className="flex items-center gap-2 sm:gap-3">
+            <div className="hidden items-center gap-2.5 sm:flex">
+              <span
+                aria-hidden="true"
+                className="flex size-8 shrink-0 items-center justify-center rounded-full bg-sage text-sm font-semibold text-forest"
+              >
                 {initial}
-              </div>
-
-              <div className="min-w-0">
-                <p className="max-w-[180px] truncate text-[12px] font-medium text-[#354237]">
+              </span>
+              <div className="min-w-0 flex flex-col justify-center h-8">
+                <p className="max-w-[200px] truncate text-sm font-medium text-ink leading-tight">
                   {email}
                 </p>
-                <p className="mt-0.5 text-[10px] text-[#92968A]">
-                  Connected account
-                </p>
+                <p className="text-xs text-muted leading-tight">Connected account</p>
               </div>
             </div>
 
-            {/* Settings */}
             <Link
               href="/dashboard/settings"
-              className="flex h-10 w-10 items-center justify-center rounded-lg text-[#858B80] transition-colors duration-150 hover:bg-[#EEEFE8] hover:text-[#263B32] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#354F42]"
-              title="Settings"
               aria-label="Settings"
+              title="Settings"
+              className="flex size-9 items-center justify-center rounded-control text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest"
             >
-              <Settings size={18} strokeWidth={1.7} />
+              <Settings className="size-[18px]" strokeWidth={1.7} aria-hidden="true" />
             </Link>
 
-            {/* Sign out */}
             <button
               type="button"
               onClick={handleLogout}
               disabled={isLoading || isLoggingOut}
-              className="flex h-10 items-center gap-2 rounded-lg border border-[#E5E3D9] bg-[#FFFDF8] px-3 sm:px-3.5 text-[12px] font-medium text-[#52645A] transition-colors duration-150 hover:border-[#D5D8CC] hover:bg-[#F0EFE8] hover:text-[#263B32] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#354F42] disabled:cursor-not-allowed disabled:opacity-50"
+              aria-busy={isLoggingOut}
+              className="flex h-9 items-center gap-2 rounded-control border border-line bg-surface px-3 text-xs font-medium text-ink-soft transition-colors duration-150 hover:bg-surface-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest disabled:cursor-not-allowed disabled:opacity-50"
             >
               {isLoggingOut ? (
-                <LoaderCircle size={15} className="animate-spin" />
+                <LoaderCircle className="size-[15px] animate-spin" aria-hidden="true" />
               ) : (
-                <LogOut size={15} strokeWidth={1.7} />
+                <LogOut className="size-[15px]" strokeWidth={1.7} aria-hidden="true" />
               )}
-
               <span className="hidden sm:inline">
-                {isLoggingOut ? 'Signing out...' : 'Sign out'}
+                {isLoggingOut ? 'Signing out…' : 'Sign out'}
               </span>
             </button>
           </div>
