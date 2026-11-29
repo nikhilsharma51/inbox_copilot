@@ -3,6 +3,7 @@
 import { useEffect, useState, forwardRef, useImperativeHandle, useCallback } from 'react';
 import { Thread } from '@/lib/types';
 import { api, friendlyMessage, APIError } from '@/lib/api';
+import { useThreads } from '@/contexts/ThreadsContext';
 import { Spinner, Alert } from '@/components/ui';
 import { Mail } from 'lucide-react';
 import { ThreadCard } from './ThreadCard';
@@ -24,7 +25,7 @@ function parseNeedsReply(value: string | boolean): boolean {
 
 const ThreadListComponent = forwardRef<ThreadListHandle, ThreadListProps>(
   ({ filter = 'all', search = '', onThreadsLoad }, ref) => {
-    const [threads, setThreads] = useState<Thread[]>([]);
+    const { threads, setThreads } = useThreads();
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
@@ -41,7 +42,7 @@ const ThreadListComponent = forwardRef<ThreadListHandle, ThreadListProps>(
       } finally {
         setIsLoading(false);
       }
-    }, [onThreadsLoad]);
+    }, [setThreads, onThreadsLoad]);
 
     useImperativeHandle(ref, () => ({
       refetch: fetchThreads,
