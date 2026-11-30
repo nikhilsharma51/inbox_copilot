@@ -77,3 +77,18 @@ export function parseSender(sender: string): { name: string; email: string } {
     email: sender,
   };
 }
+
+export function parseNeedsReply(value: string | boolean): boolean {
+  if (typeof value === 'boolean') return value;
+  return ['true', 'yes', '1', 'needs_reply'].includes(String(value).toLowerCase());
+}
+
+export function parsePriority(value: string | number): number {
+  const num = parseInt(String(value), 10);
+  return isNaN(num) ? 0 : Math.max(0, Math.min(4, num));
+}
+
+export function parseConfidence(value: string | number): number {
+  const num = parseFloat(String(value));
+  return isNaN(num) ? 0 : Math.max(0, Math.min(1, num));
+}

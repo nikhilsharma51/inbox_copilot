@@ -2,23 +2,8 @@
 
 import Link from 'next/link';
 import { Thread } from '@/lib/types';
-import { relativeTime, initials, avatarColor, parseSender } from '@/lib/format';
+import { relativeTime, initials, avatarColor, parseSender, parseNeedsReply, parsePriority, parseConfidence } from '@/lib/format';
 import { Mail, AlertCircle, CheckCircle } from 'lucide-react';
-
-function parseNeedsReply(value: string | boolean): boolean {
-  if (typeof value === 'boolean') return value;
-  return ['true', 'yes', '1', 'needs_reply'].includes(String(value).toLowerCase());
-}
-
-function parsePriority(value: string | number): number {
-  const num = parseInt(String(value), 10);
-  return isNaN(num) ? 0 : Math.max(0, Math.min(4, num));
-}
-
-function parseConfidence(value: string | number): number {
-  const num = parseFloat(String(value));
-  return isNaN(num) ? 0 : Math.max(0, Math.min(1, num));
-}
 
 function getStatusIcon(status: string) {
   switch (status) {

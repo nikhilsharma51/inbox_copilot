@@ -1,28 +1,14 @@
 
 'use client';
 
-import { useState, useRef } from 'react';
 import { Inbox } from 'lucide-react';
-import { Thread } from '@/lib/types';
+import { useThreads } from '@/contexts/ThreadsContext';
 import { SyncButton } from '@/components/SyncButton';
 import { ClassifyButton } from '@/components/ClassifyButton';
 import { ThreadList } from '@/components/ThreadList';
 
 export default function DashboardPage() {
-  const threadListRef = useRef<{ refetch: () => Promise<void> } | null>(null);
-  const [threads, setThreads] = useState<Thread[]>([]);
-
-  const handleSyncComplete = async () => {
-    if (threadListRef.current?.refetch) {
-      await threadListRef.current.refetch();
-    }
-  };
-
-  const handleClassifyComplete = async () => {
-    if (threadListRef.current?.refetch) {
-      await threadListRef.current.refetch();
-    }
-  };
+  const { threads, refetchThreads } = useThreads();
 
   return (
     <main className="min-h-full flex-1 bg-paper px-5 py-8 md:px-8 md:py-10">
@@ -52,10 +38,10 @@ export default function DashboardPage() {
 
         <div className="mb-6 flex flex-wrap gap-4">
           <div className="flex-1 min-w-[220px]">
-            <SyncButton onSyncComplete={handleSyncComplete} />
+            <SyncButton onSyncComplete={refetchThreads} />
           </div>
           <div className="flex-1 min-w-[220px]">
-            <ClassifyButton threads={threads} onClassifyComplete={handleClassifyComplete} />
+            <ClassifyButton threads={threads} onClassifyComplete={refetchThreads} />
           </div>
         </div>
 
@@ -80,7 +66,7 @@ export default function DashboardPage() {
             </span>
           </div>
 
-          <ThreadList ref={threadListRef} onThreadsLoad={setThreads} />
+          <ThreadList />
         </section>
       </div>
     </main>
