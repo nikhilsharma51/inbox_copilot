@@ -1,6 +1,8 @@
 import { DashboardShell } from '@/components/DashboardShell';
 import { ThreadsProvider } from '@/contexts/ThreadsContext';
 
+export const instant = false;
+
 interface DashboardLayoutProps {
   children: React.ReactNode;
 }

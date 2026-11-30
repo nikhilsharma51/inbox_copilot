@@ -79,13 +79,14 @@ async def get_thread(
         
         "messages": [
             {
-                "sender": msg.sender,
-                "to": msg.to,
-                "date": msg.date.isoformat() if msg.date else None,
-                "body": clean_email(msg.body),
-                "is_from_me": msg.sender == user.email
+                "id": msg.get("message_id", ""),
+                "from": msg.get("sender", ""),
+                "to": msg.get("to", ""),
+                "date": msg.get("date").isoformat() if msg.get("date") else "",
+                "body": msg.get("body", ""),
+                "is_from_me": msg.get("is_from_me", False)
             }
-            for msg in gmail_thread.messages
+            for msg in (gmail_thread.get("messages", []) if isinstance(gmail_thread, dict) else gmail_thread.messages)
         ],
         
         "drafts": [

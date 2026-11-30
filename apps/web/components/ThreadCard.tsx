@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { Thread } from '@/lib/types';
 import { relativeTime, initials, avatarColor, parseSender } from '@/lib/format';
 import { Mail, AlertCircle, CheckCircle } from 'lucide-react';
@@ -90,9 +91,10 @@ export function ThreadCard({ thread }: ThreadCardProps) {
   };
 
   return (
-    <div
-      className={`flex items-start gap-4 p-4 hover:bg-surface-muted transition-colors cursor-pointer ${getPriorityColor(priority)}`}
-    >
+    <Link href={`/dashboard/thread/${thread.id}`}>
+      <div
+        className={`flex items-start gap-4 p-4 hover:bg-surface-muted transition-colors cursor-pointer ${getPriorityColor(priority)}`}
+      >
       <div className={`flex-shrink-0 w-10 h-10 rounded-full flex items-center justify-center font-semibold text-sm ${colorClasses[color]}`}>
         {initials(name)}
       </div>
@@ -142,5 +144,6 @@ export function ThreadCard({ thread }: ThreadCardProps) {
         </div>
       </div>
     </div>
+    </Link>
   );
 }
