@@ -154,6 +154,9 @@ export const api = {
         instruction,
       }),
 
+    get: async (draftId: string) =>
+      apiClient.get<Draft>(`/api/drafts/${draftId}`),
+
     list: async (threadId: string) =>
       apiClient.get<Draft[]>(`/api/threads/${threadId}/drafts`),
 
@@ -165,6 +168,12 @@ export const api = {
 
     discard: async (draftId: string) =>
       apiClient.post<{ status: string }>(`/api/drafts/${draftId}/discard`),
+
+    markSent: async (draftId: string) =>
+      apiClient.post<{ status: string }>(`/api/drafts/${draftId}/markSent`),
+
+    retry: async (draftId: string) =>
+      apiClient.post<{ status: string }>(`/api/drafts/${draftId}/retry`),
   },
 
   categories: {

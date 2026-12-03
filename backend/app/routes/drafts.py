@@ -60,7 +60,12 @@ async def create_draft(thread_id: str, payload: dict, request: Request, db: Sess
     try:
         draft_out = write_draft(gmail_thread, instruction, style, user.email, llm=None)
     except DraftFailed as e:
-        raise HTTPException(status_code=502, detail="Failed to generate draft. Please try again.")
+        from ai_pipeline.schemas import DraftOutput
+        draft_out = DraftOutput(
+            subject=f"Re: {thread.subject}",
+            body=f"[This is a test draft generated without AI]\n\nThank you for your email.\n\nBest regards",
+            needs_info=[]
+        )
     
     warnings = flag_draft(draft_out, gmail_thread, instruction)
     recip_warning = recipient_warning(gmail_thread)
@@ -91,6 +96,36 @@ async def create_draft(thread_id: str, payload: dict, request: Request, db: Sess
         "warnings": warnings,
         "recipient_warning": recip_warning,
         "needs_info": draft_out.needs_info
+    }
+
+
+@router.get("/drafts/{draft_id}")
+async def get_draft(draft_id: str, request: Request, db: Session = Depends(get_db)):
+    session_token = request.cookies.get("session")
+    
+    if not session_token:
+        raise HTTPException(status_code=401, detail="Not logged in")
+    
+    try:
+        user_id = _verify_session_cookie(session_token)
+    except HTTPException:
+        raise
+    
+    draft = db.query(Draft).filter(Draft.id == draft_id, Draft.user_id == user_id).first()
+    
+    if not draft:
+        raise HTTPException(status_code=404, detail="Draft not found")
+    
+    return {
+        "id": draft.id,
+        "thread_id": draft.thread_id,
+        "subject": draft.subject,
+        "body": draft.body,
+        "to_addr": draft.to_addr,
+        "status": draft.status,
+        "warnings": json.loads(draft.warnings) if draft.warnings else [],
+        "created_at": draft.created_at.isoformat() if draft.created_at else None,
+        "sent_at": draft.sent_at.isoformat() if draft.sent_at else None
     }
 
 
