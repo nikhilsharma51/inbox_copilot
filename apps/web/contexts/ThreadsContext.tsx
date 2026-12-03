@@ -21,7 +21,6 @@ const ThreadsContext = createContext<ThreadsContextType | undefined>(undefined);
 
 export function ThreadsProvider({ children }: { children: ReactNode }) {
   const [threads, setThreads] = useState<Thread[]>([]);
-  const [initialized, setInitialized] = useState(false);
 
   const refetchThreads = useCallback(async () => {
     try {
@@ -33,10 +32,9 @@ export function ThreadsProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (!initialized) {
-      refetchThreads().finally(() => setInitialized(true));
-    }
-  }, [initialized, refetchThreads]);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    refetchThreads();
+  }, [refetchThreads]);
 
   const getThread = useCallback((id: string) => {
     return threads.find((t) => t.id === id);
