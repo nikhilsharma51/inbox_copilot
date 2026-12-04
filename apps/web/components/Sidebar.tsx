@@ -1,8 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
-import { Inbox, Reply, AlertCircle } from 'lucide-react';
+import { useSearchParams, usePathname } from 'next/navigation';
+import { Inbox, Reply, AlertCircle, MessageSquare } from 'lucide-react';
 
 const NAV_ITEMS = [
   { id: 'all', label: 'All mail', icon: Inbox },
@@ -16,7 +16,9 @@ interface SidebarProps {
 
 export function Sidebar({ counts = {} }: SidebarProps) {
   const searchParams = useSearchParams();
+  const pathname = usePathname();
   const activeFilter = searchParams.get('filter') || 'all';
+  const isChatPage = pathname === '/dashboard/chat';
 
   return (
     <nav
@@ -76,6 +78,34 @@ export function Sidebar({ counts = {} }: SidebarProps) {
             );
           })}
         </ul>
+
+        {/* Chat link */}
+        <div className="mt-6">
+          <h2 className="mb-3 px-3.5 text-xs font-medium text-muted">
+            Assistant
+          </h2>
+          <Link
+            href="/dashboard/chat"
+            aria-current={isChatPage ? 'page' : undefined}
+            className={`group flex min-h-11 items-center gap-3 rounded-control px-3.5 py-2.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
+              isChatPage
+                ? 'bg-forest text-surface hover:bg-forest-hover'
+                : 'text-ink-soft hover:bg-surface-muted hover:text-ink'
+            }`}
+          >
+            <MessageSquare
+              aria-hidden="true"
+              size={17}
+              strokeWidth={1.7}
+              className={
+                isChatPage
+                  ? 'shrink-0 text-surface'
+                  : 'shrink-0 text-muted group-hover:text-forest'
+              }
+            />
+            <span>Ask your inbox</span>
+          </Link>
+        </div>
       </div>
 
       <div className="border-t border-line px-6 py-5">
