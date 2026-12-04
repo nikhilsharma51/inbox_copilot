@@ -53,7 +53,7 @@ def chat(req: ChatRequest, request: Request, db: Session = Depends(get_db)):
         raise HTTPException(status_code=422, detail="message must be 2000 characters or less")
     
     try:
-        mail = get_mailbox(user, db)
+        mail = get_mailbox(user)
     except ReconnectNeeded:
         raise HTTPException(status_code=401, detail="mailbox needs reconnecting")
     
