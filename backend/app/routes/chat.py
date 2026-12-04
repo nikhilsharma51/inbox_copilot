@@ -26,6 +26,7 @@ class ChatRequest(BaseModel):
 class ChatResponse(BaseModel):
     answer: str
     tool_calls: list[str]
+    draft_id: str | None
 
 
 @router.post("/api/chat")
@@ -57,10 +58,10 @@ def chat(req: ChatRequest, request: Request, db: Session = Depends(get_db)):
         raise HTTPException(status_code=401, detail="mailbox needs reconnecting")
     
     try:
-        answer, tool_calls = call_with_retry(
+        answer, tool_calls, draft_id = call_with_retry(
             lambda: run_agent(db, user, mail, req.message)
         )
-        return ChatResponse(answer=answer, tool_calls=tool_calls)
+        return ChatResponse(answer=answer, tool_calls=tool_calls, draft_id=draft_id)
     except ReconnectNeeded:
         raise HTTPException(status_code=401, detail="mailbox needs reconnecting")
     except Exception as e:

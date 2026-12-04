@@ -11,12 +11,12 @@ from ai_pipeline.config import DRAFT_MODEL
 from ai_pipeline.tools import make_tools
 
 
-def build_agent(db: Any, user: Any, mail: Any, llm: Any = None) -> tuple[Any, list]:
+def build_agent(db: Any, user: Any, mail: Any, llm: Any = None) -> tuple[Any, list, dict]:
     prompt_path = Path(__file__).parent.parent / "prompts" / "agent_v1.md"
     system_prompt = prompt_path.read_text().strip()
     
     model = llm or get_llm(DRAFT_MODEL)
-    tools = make_tools(db, user, mail)
+    tools, draft_tracker = make_tools(db, user, mail)
     
     agent = create_agent(
         model=model,
@@ -24,7 +24,7 @@ def build_agent(db: Any, user: Any, mail: Any, llm: Any = None) -> tuple[Any, li
         system_prompt=system_prompt
     )
     
-    return agent, tools
+    return agent, tools, draft_tracker
 
 
 def _trace_tool_call(tool_name: str, args: dict) -> None:
@@ -38,8 +38,8 @@ def _trace_tool_call(tool_name: str, args: dict) -> None:
     print(f"tool: {tool_name}({args_repr})", file=sys.stderr)
 
 
-def run_agent(db: Any, user: Any, mail: Any, message: str, llm: Any = None) -> tuple[str, list[str]]:
-    agent, tools = build_agent(db, user, mail, llm)
+def run_agent(db: Any, user: Any, mail: Any, message: str, llm: Any = None) -> tuple[str, list[str], str | None]:
+    agent, tools, draft_tracker = build_agent(db, user, mail, llm)
     tool_calls_made = []
     answer_text = ""
     
@@ -68,7 +68,11 @@ def run_agent(db: Any, user: Any, mail: Any, message: str, llm: Any = None) -> t
                 if hasattr(msg, "content"):
                     answer_text = msg.content
         
-        return (answer_text, tool_calls_made)
+        draft_ids = draft_tracker.get("ids", [])
+        draft_id = draft_ids[-1] if draft_ids else None
+        return (answer_text, tool_calls_made, draft_id)
     
     except GraphRecursionError:
-        return ("I could not finish that within the step limit. Try a more specific question.", tool_calls_made)
+        draft_ids = draft_tracker.get("ids", [])
+        draft_id = draft_ids[-1] if draft_ids else None
+        return ("I could not finish that within the step limit. Try a more specific question.", tool_calls_made, draft_id)

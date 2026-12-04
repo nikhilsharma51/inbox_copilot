@@ -34,9 +34,9 @@ def test_users(test_db):
 def test_threads(test_db, test_users):
     user1, user2 = test_users
     
-    t1 = Thread(id="t1", user_id=user1.id, gmail_thread_id="gt1", subject="Test", sender="a@b.com", summary="summary", status="new")
-    t2 = Thread(id="t2", user_id=user1.id, gmail_thread_id="gt2", subject="Action", sender="c@d.com", summary="action item", status="new", needs_reply=True)
-    t3 = Thread(id="t3", user_id=user2.id, gmail_thread_id="gt3", subject="Other", sender="e@f.com", summary="other user", status="new")
+    t1 = Thread(id="t1", user_id=user1.id, gmail_thread_id="thread_internship", subject="Test", sender="a@b.com", summary="summary", status="new")
+    t2 = Thread(id="t2", user_id=user1.id, gmail_thread_id="thread_placement", subject="Action", sender="c@d.com", summary="action item", status="new", needs_reply=True)
+    t3 = Thread(id="t3", user_id=user2.id, gmail_thread_id="thread_college_circular", subject="Other", sender="e@f.com", summary="other user", status="new")
     
     test_db.add_all([t1, t2, t3])
     test_db.commit()
@@ -88,10 +88,11 @@ class TestAgent:
             AIMessage(content="Found emails about test.")
         ])
         
-        answer, tool_calls = run_agent(test_db, user1, mail, "Find emails", llm=model)
+        answer, tool_calls, draft_id = run_agent(test_db, user1, mail, "Find emails", llm=model)
         
         assert "Found" in answer
         assert "search_emails" in tool_calls
+        assert draft_id is None
 
     def test_agent_list_draft_and_answer(self, test_db, test_users, test_threads):
         user1, _ = test_users
@@ -109,12 +110,17 @@ class TestAgent:
             AIMessage(content="Draft created.")
         ])
         
-        answer, tool_calls = run_agent(test_db, user1, mail, "Create draft", llm=model)
+        answer, tool_calls, draft_id = run_agent(test_db, user1, mail, "Create draft", llm=model)
         
         assert "Draft" in answer
         assert "list_by_category" in tool_calls
         assert "create_draft" in tool_calls
         assert len(mail.sent) == 0
+        assert draft_id is not None
+        
+        draft = test_db.query(Draft).filter_by(id=draft_id).first()
+        assert draft is not None
+        assert draft.user_id == user1.id
 
     def test_agent_recursion_limit(self, test_db, test_users, test_threads):
         user1, _ = test_users
@@ -130,9 +136,10 @@ class TestAgent:
         responses.append(AIMessage(content="Should not reach"))
         model = ScriptedChatModel(responses)
         
-        answer, tool_calls = run_agent(test_db, user1, mail, "Loop", llm=model)
+        answer, tool_calls, draft_id = run_agent(test_db, user1, mail, "Loop", llm=model)
         
         assert "step limit" in answer.lower()
+        assert draft_id is None
 
     def test_agent_cannot_send(self, test_db, test_users, test_threads):
         user1, _ = test_users
@@ -142,19 +149,22 @@ class TestAgent:
             AIMessage(content="I cannot send emails; you review and send in the app.")
         ])
         
-        answer, _ = run_agent(test_db, user1, mail, "Send email", llm=model)
+        answer, _, draft_id = run_agent(test_db, user1, mail, "Send email", llm=model)
         assert len(mail.sent) == 0
+        assert draft_id is None
 
     def test_agent_tool_names_correct(self, test_db, test_users, test_threads):
         user1, _ = test_users
         mail = FakeGmail()
         
-        agent, tools = build_agent(test_db, user1, mail)
+        agent, tools, draft_tracker = build_agent(test_db, user1, mail)
         tool_names = [t.name for t in tools]
         
         assert set(tool_names) == {"search_emails", "list_by_category", "get_email", "create_draft"}
         for name in tool_names:
             assert "send" not in name.lower()
+        assert isinstance(draft_tracker, dict)
+        assert "ids" in draft_tracker
 
     def test_agent_tool_trace_truncates_long_args(self, test_db, test_users, test_threads, capsys):
         user1, _ = test_users
@@ -169,13 +179,14 @@ class TestAgent:
             AIMessage(content="Answer")
         ])
         
-        answer, _ = run_agent(test_db, user1, mail, "test", llm=model)
+        answer, _, draft_id = run_agent(test_db, user1, mail, "test", llm=model)
         
         captured = capsys.readouterr()
         assert "tool:" in captured.err
         lines = [l for l in captured.err.split("\n") if "tool:" in l]
         if lines:
             assert len(lines[0]) < 200
+        assert draft_id is None
 
     def test_agent_user_isolation(self, test_db, test_users, test_threads):
         user1, user2 = test_users
@@ -189,10 +200,78 @@ class TestAgent:
             AIMessage(content="Your threads")
         ])
         
-        answer, _ = run_agent(test_db, user1, mail, "Show threads", llm=model)
+        answer, _, draft_id = run_agent(test_db, user1, mail, "Show threads", llm=model)
         
         threads_u1 = test_db.query(Thread).filter_by(user_id=user1.id).all()
         threads_u2 = test_db.query(Thread).filter_by(user_id=user2.id).all()
         
         assert len(threads_u1) > 0
         assert len(threads_u2) > 0
+        assert draft_id is None
+
+    def test_agent_draft_id_returned_when_draft_created(self, test_db, test_users, test_threads):
+        user1, _ = test_users
+        mail = FakeGmail()
+        
+        model = ScriptedChatModel([
+            AIMessage(
+                content="",
+                tool_calls=[{"name": "create_draft", "args": {"thread_id": "t1", "instruction": "reply"}, "id": "1"}]
+            ),
+            AIMessage(content="Draft created")
+        ])
+        
+        answer, tool_calls, draft_id = run_agent(test_db, user1, mail, "Create draft", llm=model)
+        
+        assert draft_id is not None
+        assert "create_draft" in tool_calls
+        
+        all_drafts = test_db.query(Draft).all()
+        assert len(all_drafts) > 0, f"No drafts in DB, got draft_id={draft_id}"
+        
+        draft = test_db.query(Draft).filter_by(id=draft_id).first()
+        assert draft is not None
+
+    def test_agent_no_draft_returns_null(self, test_db, test_users, test_threads):
+        user1, _ = test_users
+        mail = FakeGmail()
+        
+        model = ScriptedChatModel([
+            AIMessage(
+                content="",
+                tool_calls=[{"name": "search_emails", "args": {"query": "test"}, "id": "1"}]
+            ),
+            AIMessage(content="Found emails")
+        ])
+        
+        answer, tool_calls, draft_id = run_agent(test_db, user1, mail, "Search", llm=model)
+        
+        assert draft_id is None
+        assert "search_emails" in tool_calls
+
+    def test_agent_draft_id_isolation_between_users(self, test_db, test_users, test_threads):
+        user1, user2 = test_users
+        mail = FakeGmail()
+        
+        model = ScriptedChatModel([
+            AIMessage(
+                content="",
+                tool_calls=[{"name": "create_draft", "args": {"thread_id": "t1", "instruction": "reply"}, "id": "1"}]
+            ),
+            AIMessage(content="Draft created")
+        ])
+        
+        answer1, _, draft_id1 = run_agent(test_db, user1, mail, "Create draft", llm=model)
+        
+        model.call_count = 0
+        answer2, _, draft_id2 = run_agent(test_db, user2, mail, "Create draft", llm=model)
+        
+        draft1 = test_db.query(Draft).filter_by(id=draft_id1).first()
+        assert draft1.user_id == user1.id
+        
+        if draft_id2:
+            draft2 = test_db.query(Draft).filter_by(id=draft_id2).first()
+            if draft2:
+                assert draft2.user_id == user2.id
+                assert draft1.id != draft2.id
+        assert draft_id is None
