@@ -279,16 +279,14 @@ async def send_draft(draft_id: str, request: Request, db: Session = Depends(get_
         raise HTTPException(status_code=401, detail="Please reconnect your Gmail account")
     
     try:
-        from app.gmail import send_reply
-        send_reply(
-            mailbox,
-            thread.gmail_thread_id,
+        mailbox.send_reply(
+            thread_id=thread.gmail_thread_id,
             to=draft.to_addr,
             subject=draft.subject,
             body=draft.body
         )
     except Exception as e:
-        raise HTTPException(status_code=502, detail="Failed to send email")
+        raise HTTPException(status_code=502, detail=f"Failed to send email: {str(e)}")
     
     from datetime import datetime, timezone
     draft.status = "sent"

@@ -12,6 +12,7 @@ import { ThreadHeader } from '@/components/ThreadHeader';
 import { MessageList } from '@/components/MessageList';
 import { Spinner } from '@/components/ui';
 import { CreateDraftButton } from '@/components/CreateDraftButton';
+import { DraftsList } from '@/components/DraftsList';
 
 interface ThreadDetailProps {
     params: Promise<{ id: string }>;
@@ -186,8 +187,9 @@ export default function ThreadDetailClient({ params }: ThreadDetailProps) {
                 )}
 
                 {thread && (
-                    <div className="border-t border-line pt-8 min-h-[200px] bg-surface-muted rounded-card p-6">
+                    <div className="border-t border-line pt-8 min-h-[200px] bg-surface-muted rounded-card p-6 space-y-4">
                         <CreateDraftButton threadId={thread.id} />
+                        <DraftsList threadId={thread.id} />
                     </div>
                 )}
 
