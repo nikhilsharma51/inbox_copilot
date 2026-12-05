@@ -29,6 +29,23 @@ GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
 GOOGLE_REVOKE_URL = "https://oauth2.googleapis.com/revoke"
 
 
+def _require_fetch_header(request: Request):
+    if request.method != "GET" and "fetch" not in request.headers.get("x-requested-with", "").lower():
+        raise HTTPException(
+            status_code=403,
+            detail="Missing X-Requested-With: fetch header",
+            headers={"X-Error-Code": "missing_fetch_header"}
+        )
+
+
+def _error_response(status_code: int, detail: str, code: str):
+    raise HTTPException(
+        status_code=status_code,
+        detail=detail,
+        headers={"X-Error-Code": code}
+    )
+
+
 def _make_session_cookie(user_id: str) -> str:
     from itsdangerous import TimestampSigner
     signer = TimestampSigner(settings.session_secret)
@@ -191,10 +208,12 @@ async def me(request: Request, db: Session = Depends(get_db)):
 
 @router.post("/logout")
 async def logout(request: Request):
+    _require_fetch_header(request)
+    
     session_token = request.cookies.get("session")
 
     if not session_token:
-        raise HTTPException(status_code=401, detail="Not logged in")
+        _error_response(401, "Not logged in", "not_logged_in")
 
     response = JSONResponse({"status": "logged_out"})
     response.delete_cookie("session", path="/")
@@ -204,10 +223,12 @@ async def logout(request: Request):
 
 @router.post("/disconnect")
 async def disconnect(request: Request, db: Session = Depends(get_db)):
+    _require_fetch_header(request)
+    
     session_token = request.cookies.get("session")
     
     if not session_token:
-        raise HTTPException(status_code=401, detail="Not logged in")
+        _error_response(401, "Not logged in", "not_logged_in")
     
     try:
         user_id = _verify_session_cookie(session_token)
@@ -217,15 +238,15 @@ async def disconnect(request: Request, db: Session = Depends(get_db)):
     user = db.query(User).filter(User.id == user_id).first()
     
     if not user:
-        raise HTTPException(status_code=401, detail="User not found")
+        _error_response(401, "User not found", "user_not_found")
     
     if not user.refresh_token_enc:
-        raise HTTPException(status_code=400, detail="No refresh token to revoke")
+        _error_response(400, "No refresh token to revoke", "no_refresh_token")
     
     try:
         refresh_token = decrypt_token(user.refresh_token_enc)
     except TokenDecryptError:
-        raise HTTPException(status_code=400, detail="Failed to decrypt refresh token")
+        _error_response(400, "Failed to decrypt refresh token", "decrypt_failed")
     
     revoke_failed = False
     try:
@@ -238,24 +259,26 @@ async def disconnect(request: Request, db: Session = Depends(get_db)):
     
     if revoke_failed:
         return {
-        "status": "disconnected",
-        "warning": True,
-        "message": "Revoked locally but remote revoke failed",
-    }
+            "status": "disconnected",
+            "warning": True,
+            "message": "Revoked locally but remote revoke failed",
+        }
     
     return {
-    "status": "disconnected",
-    "warning": False,
-    "message": "Disconnected successfully",
+        "status": "disconnected",
+        "warning": False,
+        "message": "Disconnected successfully",
     }
 
 
 @router.delete("/account")
 async def delete_account(request: Request, db: Session = Depends(get_db)):
+    _require_fetch_header(request)
+    
     session_token = request.cookies.get("session")
     
     if not session_token:
-        raise HTTPException(status_code=401, detail="Not logged in")
+        _error_response(401, "Not logged in", "not_logged_in")
     
     try:
         user_id = _verify_session_cookie(session_token)
@@ -265,12 +288,12 @@ async def delete_account(request: Request, db: Session = Depends(get_db)):
     user = db.query(User).filter(User.id == user_id).first()
     
     if not user:
-        raise HTTPException(status_code=401, detail="User not found")
+        _error_response(401, "User not found", "user_not_found")
     
     from app.db import Thread, Draft, Category
     
-    db.query(Thread).filter(Thread.user_id == user_id).delete()
     db.query(Draft).filter(Draft.user_id == user_id).delete()
+    db.query(Thread).filter(Thread.user_id == user_id).delete()
     db.query(Category).filter(Category.user_id == user_id).delete()
     
     if user.refresh_token_enc:
@@ -283,7 +306,6 @@ async def delete_account(request: Request, db: Session = Depends(get_db)):
     db.delete(user)
     db.commit()
     
-    response_obj = {"status": "deleted"}
     response = JSONResponse({"status": "deleted"})  
     response.delete_cookie("session", path="/")
     return response

@@ -37,7 +37,11 @@ async def classify(request: Request, background_tasks: BackgroundTasks, db: Sess
     try:
         mailbox = get_mailbox(user)
     except ReconnectNeeded:
-        raise HTTPException(status_code=401, detail="Please reconnect your Gmail account")
+        raise HTTPException(
+            status_code=401,
+            detail="mailbox needs reconnecting",
+            headers={"X-Error-Code": "reconnect_needed"}
+        )
     
     def run_classification():
         new_db = SessionLocal()

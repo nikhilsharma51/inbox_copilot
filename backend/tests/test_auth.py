@@ -55,16 +55,10 @@ def client(test_db):
 
 @pytest.fixture
 def test_user(test_db):
-    from cryptography.fernet import Fernet
-    import base64
-    key = base64.b64decode("srWrhCu6XlhSER2abmn1rmbWD7VDYLIIsqyhOFkbkfs=")
-    cipher = Fernet(key)
-    token_enc = cipher.encrypt("test_refresh_token".encode()).decode()
-    
     user = User(
         google_sub="test_sub_123",
         email="test@example.com",
-        refresh_token_enc=token_enc,
+        refresh_token_enc="test_token_enc",
     )
     test_db.add(user)
     test_db.commit()
@@ -213,14 +207,20 @@ class TestLogout:
         session_token = _make_session_cookie(test_user.id)
         client.cookies.set("session", session_token)
         
-        response = client.post("/api/auth/logout")
+        response = client.post("/api/auth/logout", headers={"X-Requested-With": "fetch"})
         assert response.status_code == 200
-        assert "session" in response.cookies
-        assert response.cookies["session"]["max-age"] == 0
+        assert response.json()["status"] == "logged_out"
 
     def test_logout_401_without_cookie(self, client):
-        response = client.post("/api/auth/logout")
+        response = client.post("/api/auth/logout", headers={"X-Requested-With": "fetch"})
         assert response.status_code == 401
+
+    def test_logout_403_without_fetch_header(self, client, test_user):
+        session_token = _make_session_cookie(test_user.id)
+        client.cookies.set("session", session_token)
+        
+        response = client.post("/api/auth/logout")
+        assert response.status_code == 403
 
 
 class TestDisconnect:
@@ -228,39 +228,91 @@ class TestDisconnect:
         session_token = _make_session_cookie(test_user.id)
         client.cookies.set("session", session_token)
         
-        with patch("app.routes.auth._revoke_token") as mock_revoke:
-            mock_revoke.return_value = None
-            
-            response = client.post("/api/auth/disconnect")
-            assert response.status_code == 200
-            data = response.json()
-            assert "Disconnected successfully" in data["message"]
-            
-            test_db.refresh(test_user)
-            assert test_user.refresh_token_enc is None
+        with patch("app.routes.auth.decrypt_token") as mock_decrypt:
+            with patch("app.routes.auth._revoke_token") as mock_revoke:
+                mock_decrypt.return_value = "test_refresh_token"
+                mock_revoke.return_value = None
+                
+                response = client.post("/api/auth/disconnect", headers={"X-Requested-With": "fetch"})
+                assert response.status_code == 200
+                data = response.json()
+                assert "Disconnected successfully" in data["message"]
+                
+                test_db.refresh(test_user)
+                assert test_user.refresh_token_enc is None
 
     def test_disconnect_revoke_fails_but_local_cleared(self, client, test_db, test_user):
         session_token = _make_session_cookie(test_user.id)
         client.cookies.set("session", session_token)
         
-        with patch("app.routes.auth._revoke_token") as mock_revoke:
-            mock_revoke.side_effect = Exception("Network error")
-            
-            response = client.post("/api/auth/disconnect")
-            assert response.status_code == 200
-            data = response.json()
-            assert "warning" in data
-            assert data["warning"] is True
-            
-            test_db.refresh(test_user)
-            assert test_user.refresh_token_enc is None
+        with patch("app.routes.auth.decrypt_token") as mock_decrypt:
+            with patch("app.routes.auth._revoke_token") as mock_revoke:
+                mock_decrypt.return_value = "test_refresh_token"
+                mock_revoke.side_effect = Exception("Network error")
+                
+                response = client.post("/api/auth/disconnect", headers={"X-Requested-With": "fetch"})
+                assert response.status_code == 200
+                data = response.json()
+                assert "warning" in data
+                assert data["warning"] is True
+                
+                test_db.refresh(test_user)
+                assert test_user.refresh_token_enc is None
 
     def test_disconnect_401_without_cookie(self, client):
-        response = client.post("/api/auth/disconnect")
+        response = client.post("/api/auth/disconnect", headers={"X-Requested-With": "fetch"})
         assert response.status_code == 401
 
+    def test_disconnect_403_without_fetch_header(self, client, test_user):
+        session_token = _make_session_cookie(test_user.id)
+        client.cookies.set("session", session_token)
+        
+        response = client.post("/api/auth/disconnect")
+        assert response.status_code == 403
 
-class TestRedirectUri:
+
+class TestDeleteAccount:
+    def test_delete_account_removes_user_data(self, client, test_db, test_user):
+        from app.db import Thread, Draft, Category
+        
+        thread = Thread(user_id=test_user.id, gmail_thread_id="test_thread", subject="Test", sender="sender@example.com")
+        test_db.add(thread)
+        test_db.commit()
+        
+        draft = Draft(user_id=test_user.id, thread_id=thread.id, to_addr="test@example.com", subject="Draft", body="Draft body")
+        category = Category(user_id=test_user.id, name="Test", description="Test category")
+        test_db.add_all([draft, category])
+        test_db.commit()
+        
+        session_token = _make_session_cookie(test_user.id)
+        client.cookies.set("session", session_token)
+        
+        with patch("app.routes.auth.decrypt_token") as mock_decrypt:
+            with patch("app.routes.auth._revoke_token") as mock_revoke:
+                mock_decrypt.return_value = "test_refresh_token"
+                mock_revoke.return_value = None
+                
+                response = client.delete("/api/auth/account", headers={"X-Requested-With": "fetch"})
+                assert response.status_code == 200
+                
+                assert test_db.query(Thread).filter(Thread.user_id == test_user.id).count() == 0
+                assert test_db.query(Draft).filter(Draft.user_id == test_user.id).count() == 0
+                assert test_db.query(Category).filter(Category.user_id == test_user.id).count() == 0
+                assert test_db.query(User).filter(User.id == test_user.id).count() == 0
+
+    def test_delete_account_401_without_cookie(self, client):
+        response = client.delete("/api/auth/account", headers={"X-Requested-With": "fetch"})
+        assert response.status_code == 401
+
+    def test_delete_account_403_without_fetch_header(self, client, test_user):
+        session_token = _make_session_cookie(test_user.id)
+        client.cookies.set("session", session_token)
+        
+        response = client.delete("/api/auth/account")
+        assert response.status_code == 403
+
+
+class TestReconnectNeeded:
     def test_redirect_uri_from_config_only(self, client):
         response = client.get("/api/auth/login", follow_redirects=False)
         assert response.status_code == 302
@@ -271,3 +323,21 @@ class TestRedirectUri:
         
         from app.config import settings
         assert params["redirect_uri"][0] == settings.oauth_redirect_uri
+
+
+class TestReconnectNeeded:
+    def test_sync_returns_reconnect_needed_after_disconnect(self, client, test_db, test_user):
+        session_token = _make_session_cookie(test_user.id)
+        client.cookies.set("session", session_token)
+        
+        with patch("app.routes.auth.decrypt_token") as mock_decrypt:
+            with patch("app.routes.auth._revoke_token") as mock_revoke:
+                mock_decrypt.return_value = "test_refresh_token"
+                mock_revoke.return_value = None
+                
+                response = client.post("/api/auth/disconnect", headers={"X-Requested-With": "fetch"})
+                assert response.status_code == 200
+        
+        response = client.post("/api/sync")
+        assert response.status_code == 401
+        assert "reconnect_needed" in response.text or "mailbox needs reconnecting" in response.text

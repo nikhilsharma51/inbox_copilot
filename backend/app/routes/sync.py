@@ -32,7 +32,11 @@ async def sync(request: Request, db: Session = Depends(get_db)):
         return result
     
     except ReconnectNeeded:
-        raise HTTPException(status_code=401, detail="Please reconnect your Gmail account")
+        raise HTTPException(
+            status_code=401,
+            detail="mailbox needs reconnecting",
+            headers={"X-Error-Code": "reconnect_needed"}
+        )
 
 
 @router.get("/threads")
