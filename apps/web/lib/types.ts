@@ -7,6 +7,7 @@ export interface User {
   id: string;
   email: string;
   google_sub: string;
+  name?: string;
 }
 
 export interface Thread {

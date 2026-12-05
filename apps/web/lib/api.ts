@@ -43,7 +43,8 @@ const apiClient = {
   async request<T>(
     method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
     path: string,
-    data?: unknown
+    data?: unknown,
+    headers?: HeadersInit
   ): Promise<T> {
     try {
       const url = `${API_URL}${path}`;
@@ -52,8 +53,13 @@ const apiClient = {
         credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
+          ...headers,
         },
       };
+
+      if (method !== 'GET') {
+        (options.headers as Record<string, string>)['X-Requested-With'] = 'fetch';
+      }
 
       if (data) {
         options.body = JSON.stringify(data);
@@ -126,7 +132,7 @@ export const api = {
       apiClient.post<{ status: string }>('/api/auth/disconnect'),
 
     deleteAccount: async () =>
-      apiClient.delete<{ status: string }>('/api/account'),
+      apiClient.delete<{ status: string }>('/api/auth/account'),
   },
 
   threads: {

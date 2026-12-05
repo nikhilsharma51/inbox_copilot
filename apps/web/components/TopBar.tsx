@@ -1,8 +1,7 @@
 'use client';
 
-import { useState } from 'react';
 import Link from 'next/link';
-import { Settings, LogOut, LoaderCircle, Inbox } from 'lucide-react';
+import { Settings, Inbox } from 'lucide-react';
 import { useAuth } from '@/lib/auth_context';
 
 interface TopBarProps {
@@ -10,21 +9,7 @@ interface TopBarProps {
 }
 
 export function TopBar({ onMenuClick }: TopBarProps) {
-  const { user, logout, isLoading } = useAuth();
-  const [isLoggingOut, setIsLoggingOut] = useState(false);
-
-  const handleLogout = async () => {
-    if (isLoggingOut || isLoading) return;
-
-    setIsLoggingOut(true);
-
-    try {
-      await logout();
-    } catch (error) {
-      console.error('Logout failed:', error);
-      setIsLoggingOut(false);
-    }
-  };
+  const { user } = useAuth();
 
   const email = user?.email ?? '';
   const initial = email.charAt(0).toUpperCase() || 'U';
@@ -57,7 +42,10 @@ export function TopBar({ onMenuClick }: TopBarProps) {
 
         {user && (
           <div className="flex items-center gap-2 sm:gap-3">
-            <div className="hidden items-center gap-2.5 sm:flex">
+            <Link
+              href="/dashboard/settings"
+              className="hidden items-center gap-2.5 sm:flex hover:opacity-80 transition-opacity"
+            >
               <span
                 aria-hidden="true"
                 className="flex size-8 shrink-0 items-center justify-center rounded-full bg-sage text-sm font-semibold text-forest"
@@ -68,9 +56,9 @@ export function TopBar({ onMenuClick }: TopBarProps) {
                 <p className="max-w-[200px] truncate text-sm font-medium text-ink leading-tight">
                   {email}
                 </p>
-                <p className="text-xs text-muted leading-tight">Connected account</p>
+                <p className="text-xs text-muted leading-tight">Settings</p>
               </div>
-            </div>
+            </Link>
 
             <Link
               href="/dashboard/settings"
@@ -80,23 +68,6 @@ export function TopBar({ onMenuClick }: TopBarProps) {
             >
               <Settings className="size-[18px]" strokeWidth={1.7} aria-hidden="true" />
             </Link>
-
-            <button
-              type="button"
-              onClick={handleLogout}
-              disabled={isLoading || isLoggingOut}
-              aria-busy={isLoggingOut}
-              className="flex h-9 items-center gap-2 rounded-control border border-line bg-surface px-3 text-xs font-medium text-ink-soft transition-colors duration-150 hover:bg-surface-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {isLoggingOut ? (
-                <LoaderCircle className="size-[15px] animate-spin" aria-hidden="true" />
-              ) : (
-                <LogOut className="size-[15px]" strokeWidth={1.7} aria-hidden="true" />
-              )}
-              <span className="hidden sm:inline">
-                {isLoggingOut ? 'Signing out…' : 'Sign out'}
-              </span>
-            </button>
           </div>
         )}
       </div>
