@@ -17,11 +17,11 @@ const variantStyles: Record<ButtonVariant, string> = {
   primary:
     'bg-forest text-surface hover:bg-forest-hover active:bg-forest disabled:bg-forest disabled:opacity-50',
   secondary:
-    'bg-surface text-ink border border-line hover:bg-surface-muted active:bg-surface-muted disabled:opacity-50',
+    'bg-white text-[#263B32] border border-line hover:bg-white-muted active:bg-white-muted disabled:opacity-50',
   danger:
     'bg-terracotta text-surface hover:opacity-90 active:opacity-80 disabled:opacity-50',
   ghost:
-    'bg-transparent text-ink hover:bg-surface-muted active:bg-surface disabled:opacity-50',
+    'bg-transparent text-[#263B32] hover:bg-white-muted active:bg-white disabled:opacity-50',
 };
 
 const sizeStyles: Record<ButtonSize, string> = {
@@ -38,7 +38,7 @@ export function Button({
   disabled,
   className = '',
   children,
-  asChild, // eslint-disable-line @typescript-eslint/no-unused-vars
+  asChild,
   ...props
 }: ButtonProps) {
   const baseStyles =

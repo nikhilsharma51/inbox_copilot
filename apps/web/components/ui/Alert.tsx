@@ -13,10 +13,10 @@ interface AlertProps {
 }
 
 const typeStyles: Record<AlertType, string> = {
-  info: 'bg-surface-muted border-line text-ink',
+  info: 'bg-white-muted border-line text-[#263B32]',
   error: 'bg-cream border-cream text-terracotta',
   warning: 'bg-cream border-cream text-terracotta',
-  success: 'bg-sage border-sage text-forest',
+  success: 'bg-sage border-sage text-[#354F42]',
 };
 
 const typeIcons: Record<AlertType, string> = {
@@ -44,15 +44,15 @@ export function Alert({
     <div className={combinedClassName} role="alert">
       <span className="text-lg flex-shrink-0 mt-0.5">{typeIcons[type]}</span>
       <div className="flex-1 min-w-0">
-        {title && <div className="font-semibold text-sm text-ink">{title}</div>}
-        <div className={`${title ? 'text-sm mt-1' : 'text-sm'} text-ink-soft`}>
+        {title && <div className="font-semibold text-sm text-[#263B32]">{title}</div>}
+        <div className={`${title ? 'text-sm mt-1' : 'text-sm'} text-[#263B32]-soft`}>
           {message}
         </div>
       </div>
       {onDismiss && (
         <button
           onClick={onDismiss}
-          className="flex-shrink-0 p-1 hover:opacity-60 transition-opacity text-ink text-lg"
+          className="flex-shrink-0 p-1 hover:opacity-60 transition-opacity text-[#263B32] text-lg"
           aria-label="Dismiss"
         >
           ✕

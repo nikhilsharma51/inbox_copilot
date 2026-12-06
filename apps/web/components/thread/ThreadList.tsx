@@ -44,7 +44,7 @@ export function ThreadList({ filter = 'all', search = '' }: ThreadListProps) {
     return (
       <div className="flex flex-col items-center justify-center py-12 gap-4">
         <Spinner size="lg" />
-        <p className="text-sm text-ink-soft">Loading threads...</p>
+        <p className="text-sm text-[#263B32]-soft">Loading threads...</p>
       </div>
     );
   }
@@ -52,9 +52,9 @@ export function ThreadList({ filter = 'all', search = '' }: ThreadListProps) {
   if (filteredThreads.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-12 text-center">
-        <Mail size={40} className="text-muted mb-4" />
-        <h3 className="font-semibold text-ink mb-2">No threads found</h3>
-        <p className="text-sm text-ink-soft">
+        <Mail size={40} className="text-[#858B80] mb-4" />
+        <h3 className="font-semibold text-[#263B32] mb-2">No threads found</h3>
+        <p className="text-sm text-[#263B32]-soft">
           {search ? 'Try a different search term' : 'Your inbox is empty'}
         </p>
       </div>

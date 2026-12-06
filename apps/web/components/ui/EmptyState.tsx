@@ -26,8 +26,8 @@ export function EmptyState({
   return (
     <div className={`${baseStyles} ${className}`.trim()}>
       <div className="text-6xl mb-6">{icon}</div>
-      <h3 className="text-2xl font-serif text-ink mb-3 leading-tight">{title}</h3>
-      <p className="text-base text-ink-soft max-w-sm mb-8">{description}</p>
+      <h3 className="text-2xl font-serif text-[#263B32] mb-3 leading-tight">{title}</h3>
+      <p className="text-base text-[#263B32]-soft max-w-sm mb-8">{description}</p>
       {action && (
         <Button onClick={action.onClick} variant="primary">
           {action.label}

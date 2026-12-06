@@ -1,10 +1,3 @@
-/**
- * Formatting utilities for display
- */
-
-/**
- * Convert ISO date to relative time (e.g., "2 hours ago", "yesterday")
- */
 export function relativeTime(iso: string): string {
   const date = new Date(iso);
   const now = new Date();
@@ -18,17 +11,12 @@ export function relativeTime(iso: string): string {
     return days === 1 ? 'yesterday' : `${days}d ago`;
   }
 
-  // Fallback to date format for older dates
   return date.toLocaleDateString(undefined, {
     month: 'short',
     day: 'numeric',
   });
 }
 
-/**
- * Get initials from a name
- * e.g., "John Doe" -> "JD", "Alice" -> "A"
- */
 export function initials(name: string): string {
   return name
     .split(' ')
@@ -38,10 +26,6 @@ export function initials(name: string): string {
     .slice(0, 2);
 }
 
-/**
- * Hash a string to one of 6 palette colors
- * Colors: forest, terracotta, sage, ink, paper, surface
- */
 export function avatarColor(
   sender: string
 ): 'forest' | 'terracotta' | 'sage' | 'ink' | 'paper' | 'surface' {
@@ -50,17 +34,12 @@ export function avatarColor(
 
   for (let i = 0; i < sender.length; i++) {
     hash = ((hash << 5) - hash) + sender.charCodeAt(i);
-    hash = hash & hash; // Convert to 32-bit integer
+    hash = hash & hash;
   }
 
   return colors[Math.abs(hash) % colors.length];
 }
 
-/**
- * Parse email sender string
- * e.g., "John Doe <john@example.com>" -> { name: "John Doe", email: "john@example.com" }
- * e.g., "john@example.com" -> { name: "john@example.com", email: "john@example.com" }
- */
 export function parseSender(sender: string): { name: string; email: string } {
   const match = sender.match(/^(.+?)\s*<(.+?)>$/);
 
@@ -71,7 +50,6 @@ export function parseSender(sender: string): { name: string; email: string } {
     };
   }
 
-  // No angle brackets, assume it's just an email
   return {
     name: sender,
     email: sender,

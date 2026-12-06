@@ -58,7 +58,7 @@ export function DisconnectModal({
 
             <h2
               id="disconnect-title"
-              className="text-lg font-semibold text-ink"
+              className="text-lg font-semibold text-[#263B32]"
             >
               Disconnect Gmail
             </h2>
@@ -69,18 +69,18 @@ export function DisconnectModal({
             onClick={onClose}
             disabled={isPending}
             aria-label="Close dialog"
-            className="rounded-lg p-2 text-muted hover:bg-surface-muted disabled:opacity-50"
+            className="rounded-lg p-2 text-[#858B80] hover:bg-white-muted disabled:opacity-50"
           >
             <X size={18} />
           </button>
         </div>
 
         <div className="mb-6">
-          <p className="text-sm leading-relaxed text-ink-soft">
+          <p className="text-sm leading-relaxed text-[#263B32]-soft">
             Are you sure you want to disconnect your Gmail account?
           </p>
 
-          <p className="mt-3 text-sm leading-relaxed text-ink-soft">
+          <p className="mt-3 text-sm leading-relaxed text-[#263B32]-soft">
             Your connected email account will be disconnected.
             You may lose access to Gmail-related features until
             you reconnect it.
@@ -101,7 +101,7 @@ export function DisconnectModal({
             type="button"
             onClick={onClose}
             disabled={isPending}
-            className="flex-1 rounded-xl border border-line px-4 py-2.5 text-sm font-medium text-ink transition-colors hover:bg-surface-muted disabled:opacity-50"
+            className="flex-1 rounded-xl border border-line px-4 py-2.5 text-sm font-medium text-[#263B32] transition-colors hover:bg-white-muted disabled:opacity-50"
           >
             Cancel
           </button>

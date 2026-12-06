@@ -12,9 +12,6 @@ import {
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
-/**
- * Friendly error message for users
- */
 export function friendlyMessage(error: unknown): string {
   if (!(error instanceof APIError)) {
     return 'Something went wrong. Please try again.';
@@ -36,9 +33,6 @@ export function friendlyMessage(error: unknown): string {
   }
 }
 
-/**
- * API client with automatic error handling and 401 redirects
- */
 const apiClient = {
   async request<T>(
     method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
@@ -69,13 +63,11 @@ const apiClient = {
 
       if (response.status === 401) {
         if (typeof window !== 'undefined') {
-          // eslint-disable-next-line @next/next/no-location-assign-relative-destination
           window.location.href = '/login';
         }
         throw new APIError(401, 'Session expired');
       }
 
-      // Parse response
       let responseData: unknown;
       try {
         responseData = await response.json();
@@ -118,7 +110,6 @@ const apiClient = {
     return this.request<T>('DELETE', path);
   },
 };
-
 
 export const api = {
   auth: {

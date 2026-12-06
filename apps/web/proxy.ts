@@ -1,4 +1,3 @@
-
 import { NextRequest, NextResponse } from "next/server";
 
 const API_URL =
@@ -33,8 +32,6 @@ export async function proxy(request: NextRequest) {
 
         return NextResponse.next();
     } catch (error) {
-        console.error("Session validation failed:", error);
-
         return new NextResponse("Authentication service unavailable", {
             status: 503,
         });

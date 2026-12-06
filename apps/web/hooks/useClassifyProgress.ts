@@ -139,7 +139,6 @@ export function useClassifyProgress(onComplete?: () => void) {
     return () => {
       clearInterval();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const retryFailed = () => {

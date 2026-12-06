@@ -32,7 +32,6 @@ export function ThreadsProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     refetchThreads();
   }, [refetchThreads]);
 

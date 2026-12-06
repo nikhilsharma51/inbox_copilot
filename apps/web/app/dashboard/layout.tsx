@@ -1,4 +1,4 @@
-import { DashboardShell } from '@/components/DashboardShell';
+import { DashboardShell } from '@/components/dashboard/DashboardShell';
 import { ThreadsProvider } from '@/contexts/ThreadsContext';
 
 export const instant = false;

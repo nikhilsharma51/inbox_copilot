@@ -2,7 +2,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import { Sidebar } from './Sidebar';
+import { Sidebar } from './ui/Sidebar';
 
 interface MobileDrawerProps {
   isOpen: boolean;
@@ -61,7 +61,7 @@ export function MobileDrawer({
         aria-modal={isOpen ? 'true' : undefined}
         aria-label="Mobile navigation"
         aria-hidden={!isOpen}
-        className={`fixed bottom-0 left-0 top-16 z-40 w-64 border-r border-line bg-surface shadow-soft transition-transform duration-200 ease-out md:hidden ${
+        className={`fixed bottom-0 left-0 top-16 z-40 w-64 border-r border-line bg-white shadow-soft transition-transform duration-200 ease-out md:hidden ${
           isOpen
             ? 'pointer-events-auto translate-x-0'
             : 'pointer-events-none -translate-x-full'

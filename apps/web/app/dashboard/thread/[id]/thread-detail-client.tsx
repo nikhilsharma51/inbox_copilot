@@ -1,3 +1,4 @@
+
 'use client';
 
 import { use, useCallback, useEffect, useState } from 'react';
@@ -8,11 +9,11 @@ import { Thread, Message } from '@/lib/types';
 import { friendlyMessage, APIError } from '@/lib/api';
 import { useThreads } from '@/contexts/ThreadsContext';
 
-import { ThreadHeader } from '@/components/ThreadHeader';
-import { MessageList } from '@/components/MessageList';
+import { ThreadHeader } from '@/components/thread/ThreadHeader';
+import { MessageList } from '@/components/dashboard/MessageList';
 import { Spinner } from '@/components/ui';
-import { CreateDraftButton } from '@/components/CreateDraftButton';
-import { DraftsList } from '@/components/DraftsList';
+import { CreateDraftButton } from '@/components/draft/CreateDraftButton';
+import { DraftsList } from '@/components/draft/DraftsList';
 
 interface ThreadDetailProps {
     params: Promise<{ id: string }>;
@@ -31,10 +32,26 @@ export default function ThreadDetailClient({ params }: ThreadDetailProps) {
 
     const [thread, setThread] = useState<Thread | null>(cachedThread || null);
     const [messages, setMessages] = useState<Message[]>([]);
-
     const [messagesLoading, setMessagesLoading] = useState(true);
     const [messagesError, setMessagesError] = useState<string | null>(null);
     const [reconnectBanner, setReconnectBanner] = useState(false);
+
+    const handleFetchError = useCallback((err: unknown) => {
+        if (err instanceof APIError) {
+            if (err.status === 401) {
+                setMessagesError('Session expired. Please sign in again.');
+            } else if (err.message.includes('reconnect_needed')) {
+                setReconnectBanner(true);
+                setMessagesError(
+                    'Gmail connection lost. Please reconnect your account.'
+                );
+            } else {
+                setMessagesError(friendlyMessage(err));
+            }
+        } else {
+            setMessagesError('Failed to load messages');
+        }
+    }, []);
 
     const fetchDetail = useCallback(async () => {
         try {
@@ -45,22 +62,9 @@ export default function ThreadDetailClient({ params }: ThreadDetailProps) {
             setMessagesError(null);
             setReconnectBanner(false);
         } catch (err) {
-            if (err instanceof APIError) {
-                if (err.status === 401) {
-                    setMessagesError('Session expired. Please sign in again.');
-                } else if (err.message.includes('reconnect_needed')) {
-                    setReconnectBanner(true);
-                    setMessagesError(
-                        'Gmail connection lost. Please reconnect your account.'
-                    );
-                } else {
-                    setMessagesError(friendlyMessage(err));
-                }
-            } else {
-                setMessagesError('Failed to load messages');
-            }
+            handleFetchError(err);
         }
-    }, [id, getThreadDetail]);
+    }, [id, getThreadDetail, handleFetchError]);
 
     useEffect(() => {
         let cancelled = false;
@@ -76,21 +80,8 @@ export default function ThreadDetailClient({ params }: ThreadDetailProps) {
                 setMessagesError(null);
                 setReconnectBanner(false);
             } catch (err) {
-                if (cancelled) return;
-
-                if (err instanceof APIError) {
-                    if (err.status === 401) {
-                        setMessagesError('Session expired. Please sign in again.');
-                    } else if (err.message.includes('reconnect_needed')) {
-                        setReconnectBanner(true);
-                        setMessagesError(
-                            'Gmail connection lost. Please reconnect your account.'
-                        );
-                    } else {
-                        setMessagesError(friendlyMessage(err));
-                    }
-                } else {
-                    setMessagesError('Failed to load messages');
+                if (!cancelled) {
+                    handleFetchError(err);
                 }
             } finally {
                 if (!cancelled) {
@@ -104,7 +95,7 @@ export default function ThreadDetailClient({ params }: ThreadDetailProps) {
         return () => {
             cancelled = true;
         };
-    }, [id, getThreadDetail]);
+    }, [id, getThreadDetail, handleFetchError]);
 
     const handleRetry = async () => {
         setMessagesLoading(true);
@@ -130,7 +121,6 @@ export default function ThreadDetailClient({ params }: ThreadDetailProps) {
         <main className="min-h-full flex-1 bg-paper px-5 py-8 md:px-8 md:py-10">
             <div className="mx-auto max-w-content">
 
-
                 {thread && (
                     <ThreadHeader
                         thread={thread}
@@ -140,14 +130,14 @@ export default function ThreadDetailClient({ params }: ThreadDetailProps) {
                 )}
 
                 {reconnectBanner && (
-                    <div className="mb-6 p-4 bg-cream text-terracotta rounded-control text-sm flex items-center gap-2">
+                    <div className="mb-6 flex flex-wrap items-center gap-2 rounded-control bg-cream p-4 text-sm text-terracotta">
                         <span className="font-medium">
                             Your Gmail connection was lost.
                         </span>
 
                         <a
                             href="/dashboard/settings"
-                            className="underline font-medium"
+                            className="font-medium underline underline-offset-2 transition-opacity hover:opacity-75"
                         >
                             Reconnect now
                         </a>
@@ -155,16 +145,20 @@ export default function ThreadDetailClient({ params }: ThreadDetailProps) {
                 )}
 
                 {messagesError && !reconnectBanner && (
-                    <div className="mb-6 p-4 bg-cream text-terracotta rounded-control text-sm">
-                        <div className="flex items-center justify-between gap-4">
+                    <div className="mb-6 rounded-control bg-cream p-4 text-sm text-terracotta">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
                             <span>{messagesError}</span>
 
                             <button
+                                type="button"
                                 onClick={handleRetry}
                                 disabled={messagesLoading}
-                                className="inline-flex items-center gap-1 text-terracotta hover:underline disabled:opacity-50"
+                                className="inline-flex shrink-0 items-center gap-1.5 font-medium transition-opacity hover:underline disabled:cursor-not-allowed disabled:opacity-50"
                             >
-                                <RotateCw size={14} />
+                                <RotateCw
+                                    size={14}
+                                    className={messagesLoading ? 'animate-spin' : ''}
+                                />
                                 Retry
                             </button>
                         </div>
@@ -174,9 +168,9 @@ export default function ThreadDetailClient({ params }: ThreadDetailProps) {
                 {thread && (
                     <section className="mb-8">
                         {messagesLoading ? (
-                            <div className="flex items-center justify-center py-12 gap-4">
+                            <div className="flex items-center justify-center gap-4 py-12">
                                 <Spinner size="lg" />
-                                <p className="text-sm text-ink-soft">
+                                <p className="text-sm text-[#263B32]-soft">
                                     Loading messages...
                                 </p>
                             </div>
@@ -187,10 +181,10 @@ export default function ThreadDetailClient({ params }: ThreadDetailProps) {
                 )}
 
                 {thread && (
-                    <div className="border-t border-line pt-8 min-h-[200px] bg-surface-muted rounded-card p-6 space-y-4">
+                    <section className="min-h-[200px] space-y-4 rounded-card border-t border-line bg-white-muted p-6 pt-8">
                         <CreateDraftButton threadId={thread.id} />
                         <DraftsList threadId={thread.id} />
-                    </div>
+                    </section>
                 )}
 
             </div>

@@ -42,7 +42,7 @@ function linkifyText(text: string): (string | React.ReactElement)[] {
           href={href}
           rel="noopener noreferrer"
           target={isMailto ? undefined : '_blank'}
-          className="text-forest underline hover:no-underline break-all"
+          className="text-[#354F42] underline hover:no-underline break-all"
         >
           {displayText}
         </a>
@@ -72,7 +72,7 @@ export function MessageList({ messages }: MessageListProps) {
 
   if (sortedMessages.length === 0) {
     return (
-      <div className="text-center py-12 text-ink-soft">
+      <div className="text-center py-12 text-[#263B32]-soft">
         <p className="text-sm">No messages in this thread</p>
       </div>
     );
@@ -86,7 +86,7 @@ export function MessageList({ messages }: MessageListProps) {
       {hiddenCount > 0 && !expanded && (
         <button
           onClick={() => setExpanded(true)}
-          className="w-full text-center py-3 text-sm text-forest hover:bg-surface-muted rounded-control transition-colors"
+          className="w-full text-center py-3 text-sm text-[#354F42] hover:bg-white-muted rounded-control transition-colors"
         >
           Show earlier ({hiddenCount})
         </button>
@@ -103,14 +103,14 @@ export function MessageList({ messages }: MessageListProps) {
             className={`flex gap-3 ${message.is_from_me ? 'justify-end' : 'justify-start'}`}
           >
             {!message.is_from_me && (
-              <div className="flex-shrink-0 w-8 h-8 rounded-full bg-surface-muted flex items-center justify-center text-xs font-semibold text-ink">
+              <div className="flex-shrink-0 w-8 h-8 rounded-full bg-white-muted flex items-center justify-center text-xs font-semibold text-[#263B32]">
                 {initText}
               </div>
             )}
 
             <div
               className={`flex-1 max-w-[70%] ${
-                message.is_from_me ? 'bg-forest text-surface' : 'bg-surface-muted text-ink'
+                message.is_from_me ? 'bg-forest text-surface' : 'bg-white-muted text-[#263B32]'
               } rounded-control p-4`}
             >
               {!message.is_from_me && (

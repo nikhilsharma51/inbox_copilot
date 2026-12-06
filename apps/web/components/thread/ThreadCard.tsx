@@ -8,13 +8,13 @@ import { Mail, AlertCircle, CheckCircle } from 'lucide-react';
 function getStatusIcon(status: string) {
   switch (status) {
     case 'classified':
-      return <CheckCircle size={16} className="text-forest" />;
+      return <CheckCircle size={16} className="text-[#354F42]" />;
     case 'needs_review':
       return <AlertCircle size={16} className="text-terracotta" />;
     case 'failed':
       return <AlertCircle size={16} className="text-terracotta" />;
     default:
-      return <Mail size={16} className="text-muted" />;
+      return <Mail size={16} className="text-[#858B80]" />;
   }
 }
 
@@ -36,15 +36,15 @@ function getStatusLabel(status: string): string {
 function getStatusBadgeColor(status: string): string {
   switch (status) {
     case 'new':
-      return 'bg-surface-muted text-ink';
+      return 'bg-white-muted text-[#263B32]';
     case 'classified':
-      return 'bg-sage text-forest';
+      return 'bg-sage text-[#354F42]';
     case 'needs_review':
       return 'bg-cream text-terracotta';
     case 'failed':
       return 'bg-cream text-terracotta';
     default:
-      return 'bg-surface-muted text-ink';
+      return 'bg-white-muted text-[#263B32]';
   }
 }
 
@@ -69,16 +69,16 @@ export function ThreadCard({ thread }: ThreadCardProps) {
   const colorClasses: Record<string, string> = {
     forest: 'bg-forest text-surface',
     terracotta: 'bg-terracotta text-surface',
-    sage: 'bg-sage text-forest',
+    sage: 'bg-sage text-[#354F42]',
     ink: 'bg-ink text-surface',
-    paper: 'bg-paper text-ink',
-    surface: 'bg-surface-muted text-ink',
+    paper: 'bg-paper text-[#263B32]',
+    surface: 'bg-white-muted text-[#263B32]',
   };
 
   return (
     <Link href={`/dashboard/thread/${thread.id}`}>
       <div
-        className={`flex items-start gap-4 p-4 hover:bg-surface-muted transition-colors cursor-pointer ${getPriorityColor(priority)}`}
+        className={`flex items-start gap-4 p-4 hover:bg-white-muted transition-colors cursor-pointer ${getPriorityColor(priority)}`}
       >
       <div className={`flex-shrink-0 w-10 h-10 rounded-full flex items-center justify-center font-semibold text-sm ${colorClasses[color]}`}>
         {initials(name)}
@@ -87,23 +87,23 @@ export function ThreadCard({ thread }: ThreadCardProps) {
       <div className="flex-1 min-w-0">
         <div className="flex items-start justify-between gap-3 mb-1">
           <div className="min-w-0">
-            <p className={`text-sm font-medium truncate ${needsReply ? 'text-ink font-semibold' : 'text-ink'}`}>
+            <p className={`text-sm font-medium truncate ${needsReply ? 'text-[#263B32] font-semibold' : 'text-[#263B32]'}`}>
               {name}
             </p>
-            <p className="text-sm font-medium text-ink truncate">
+            <p className="text-sm font-medium text-[#263B32] truncate">
               {thread.subject}
             </p>
           </div>
-          <span className="text-xs text-muted flex-shrink-0 whitespace-nowrap">{time}</span>
+          <span className="text-xs text-[#858B80] flex-shrink-0 whitespace-nowrap">{time}</span>
         </div>
 
-        <p className="text-sm text-ink-soft line-clamp-2 mb-2">
+        <p className="text-sm text-[#263B32]-soft line-clamp-2 mb-2">
           {thread.summary || thread.snippet}
         </p>
 
         <div className="flex items-center gap-2 flex-wrap">
           {thread.category && (
-            <span className="inline-block px-2.5 py-1 text-xs font-medium rounded-control bg-surface-muted text-ink">
+            <span className="inline-block px-2.5 py-1 text-xs font-medium rounded-control bg-white-muted text-[#263B32]">
               {thread.category}
             </span>
           )}
@@ -122,7 +122,7 @@ export function ThreadCard({ thread }: ThreadCardProps) {
           </div>
 
           {confidence > 0 && thread.status === 'classified' && (
-            <span className="inline-block px-2.5 py-1 text-xs font-medium rounded-control bg-surface-muted text-muted">
+            <span className="inline-block px-2.5 py-1 text-xs font-medium rounded-control bg-white-muted text-[#858B80]">
               {Math.round(confidence * 100)}% confident
             </span>
           )}

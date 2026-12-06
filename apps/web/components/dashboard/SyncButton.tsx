@@ -83,7 +83,7 @@ export function SyncButton({ onSyncComplete }: SyncButtonProps) {
 
   if (resultText) {
     return (
-      <div className="flex items-center gap-2 text-sm text-forest">
+      <div className="flex items-center gap-2 text-sm text-[#354F42]">
         <CheckCircle size={16} />
         <span>{resultText}</span>
       </div>
@@ -103,7 +103,7 @@ export function SyncButton({ onSyncComplete }: SyncButtonProps) {
         <ArrowRight size={14} strokeWidth={1.8} />
       </button>
       {lastSynced && (
-        <p className="text-xs text-muted">
+        <p className="text-xs text-[#858B80]">
           Last synced {relativeTimeFromNow(lastSynced)}
         </p>
       )}

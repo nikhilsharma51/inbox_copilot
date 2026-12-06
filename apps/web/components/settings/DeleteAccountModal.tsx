@@ -49,19 +49,19 @@ export function DeleteAccountModal({ onConfirm, onClose }: DeleteAccountModalPro
         role="presentation"
       />
       <div className="fixed inset-0 flex items-center justify-center z-50 p-4">
-        <div className="bg-surface rounded-lg shadow-floating max-w-md w-full">
+        <div className="bg-white rounded-lg shadow-floating max-w-md w-full">
           <div className="flex items-center justify-between p-6 border-b border-line">
-            <h2 className="text-lg font-semibold text-ink">Delete Account</h2>
+            <h2 className="text-lg font-semibold text-[#263B32]">Delete Account</h2>
             <button
               onClick={() => {
                 setIsChecked(false);
                 onClose();
               }}
               disabled={isPending}
-              className="p-1 hover:bg-surface-muted rounded transition-colors disabled:opacity-50"
+              className="p-1 hover:bg-white-muted rounded transition-colors disabled:opacity-50"
               aria-label="Close"
             >
-              <X size={20} className="text-muted" />
+              <X size={20} className="text-[#858B80]" />
             </button>
           </div>
 
@@ -69,7 +69,7 @@ export function DeleteAccountModal({ onConfirm, onClose }: DeleteAccountModalPro
             <p className="text-sm text-red-700 font-medium mb-4">
               This action is permanent and cannot be undone.
             </p>
-            <p className="text-sm text-ink-soft mb-6">
+            <p className="text-sm text-[#263B32]-soft mb-6">
               Your account and all associated data (emails, drafts, categories) will be permanently deleted.
             </p>
 
@@ -87,20 +87,20 @@ export function DeleteAccountModal({ onConfirm, onClose }: DeleteAccountModalPro
                 disabled={isPending}
                 className="mt-1"
               />
-              <span className="text-sm text-ink-soft">
+              <span className="text-sm text-[#263B32]-soft">
                 I understand this is permanent and will delete all my data
               </span>
             </label>
           </div>
 
-          <div className="flex gap-3 px-6 py-4 border-t border-line bg-surface-muted">
+          <div className="flex gap-3 px-6 py-4 border-t border-line bg-white-muted">
             <button
               onClick={() => {
                 setIsChecked(false);
                 onClose();
               }}
               disabled={isPending}
-              className="flex-1 px-4 py-2 rounded-lg border border-line text-ink font-medium text-sm hover:bg-surface disabled:opacity-50 transition-colors"
+              className="flex-1 px-4 py-2 rounded-lg border border-line text-[#263B32] font-medium text-sm hover:bg-white disabled:opacity-50 transition-colors"
             >
               Cancel
             </button>

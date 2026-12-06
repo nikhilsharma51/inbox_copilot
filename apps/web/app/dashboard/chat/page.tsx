@@ -27,7 +27,6 @@ export default function ChatPage() {
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  // Auto-scroll to bottom when messages change (only if near bottom)
   useEffect(() => {
     const container = messagesContainerRef.current;
     if (!container || messages.length === 0) return;
@@ -41,7 +40,6 @@ export default function ChatPage() {
     }
   }, [messages]);
 
-  // Compute validation error directly from input
   const currentValidationError = validateMessage(input);
 
   const handleSubmit = async (e: FormEvent) => {
@@ -53,17 +51,15 @@ export default function ChatPage() {
     }
 
     const userInput = input;
-    setInput(''); // Clear input immediately
+    setInput('');
 
     const sendError = await sendMessage(userInput);
     if (sendError) {
-      // Restore input if send failed
       setInput(userInput);
     }
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    // Don't send on Enter if IME is composing
     if (e.key === 'Enter' && !e.shiftKey && !isComposing) {
       e.preventDefault();
       handleSubmit(e as unknown as FormEvent);
@@ -80,16 +76,15 @@ export default function ChatPage() {
 
   return (
     <div className="flex flex-col h-screen bg-paper">
-      {/* Reconnect banner */}
       {showReconnectBanner && (
         <div className="bg-terracotta/10 border-b border-terracotta/20 px-6 py-3">
           <div className="max-w-4xl mx-auto flex items-center gap-3">
             <RotateCw className="w-4 h-4 text-terracotta flex-shrink-0" />
-            <p className="text-sm text-ink-soft">
+            <p className="text-sm text-[#263B32]-soft">
               Your Gmail connection needs to be refreshed.{' '}
               <a
                 href="/dashboard"
-                className="text-forest underline hover:text-forest-hover"
+                className="text-[#354F42] underline hover:text-[#354F42]-hover"
               >
                 Go to dashboard
               </a>
@@ -98,31 +93,28 @@ export default function ChatPage() {
         </div>
       )}
 
-      {/* Header */}
-      <div className="border-b border-line px-6 py-4 bg-surface">
+      <div className="border-b border-line px-6 py-4 bg-white">
         <div className="max-w-4xl mx-auto">
-          <h1 className="text-2xl font-semibold text-ink">Ask your inbox</h1>
-          <p className="text-sm text-muted mt-1">
+          <h1 className="text-2xl font-semibold text-[#263B32]">Ask your inbox</h1>
+          <p className="text-sm text-[#858B80] mt-1">
             Ask questions about your emails. I can search and create drafts,
             but I won&apos;t send anything without your approval.
           </p>
         </div>
       </div>
 
-      {/* Messages */}
       <div
         ref={messagesContainerRef}
         className="flex-1 overflow-y-auto px-6 py-6"
       >
         <div className="max-w-4xl mx-auto">
           {messages.length === 0 ? (
-            /* Empty state with example questions */
             <div className="flex flex-col items-center justify-center h-full min-h-[400px]">
               <div className="text-center mb-8">
-                <h2 className="text-xl font-medium text-ink mb-2">
+                <h2 className="text-xl font-medium text-[#263B32] mb-2">
                   What would you like to know?
                 </h2>
-                <p className="text-sm text-muted">
+                <p className="text-sm text-[#858B80]">
                   Try one of these questions to get started
                 </p>
               </div>
@@ -132,25 +124,23 @@ export default function ChatPage() {
                   <button
                     key={index}
                     onClick={() => handleExampleClick(question)}
-                    className="text-left px-5 py-4 rounded-xl bg-surface border border-line hover:border-forest/30 hover:bg-sage/30 transition-colors"
+                    className="text-left px-5 py-4 rounded-xl bg-white border border-line hover:border-forest/30 hover:bg-sage/30 transition-colors"
                   >
-                    <p className="text-sm text-ink">{question}</p>
+                    <p className="text-sm text-[#263B32]">{question}</p>
                   </button>
                 ))}
               </div>
             </div>
           ) : (
-            /* Message list */
             <>
               {messages.map((message) => (
                 <ChatAnswer key={message.id} message={message} />
               ))}
 
-              {/* Thinking indicator */}
               {isPending && (
                 <div className="flex justify-start mb-4">
-                  <div className="rounded-xl bg-surface border border-line px-5 py-3">
-                    <div className="flex items-center gap-2 text-muted">
+                  <div className="rounded-xl bg-white border border-line px-5 py-3">
+                    <div className="flex items-center gap-2 text-[#858B80]">
                       <Spinner className="w-4 h-4" />
                       <span className="text-sm">Thinking...</span>
                     </div>
@@ -164,8 +154,7 @@ export default function ChatPage() {
         </div>
       </div>
 
-      {/* Input */}
-      <div className="border-t border-line px-6 py-4 bg-surface">
+      <div className="border-t border-line px-6 py-4 bg-white">
         <div className="max-w-4xl mx-auto">
           <form onSubmit={handleSubmit}>
             <div className="relative">
@@ -178,16 +167,15 @@ export default function ChatPage() {
                 onCompositionEnd={() => setIsComposing(false)}
                 placeholder="Ask a question about your inbox..."
                 disabled={isPending}
-                className="w-full px-4 py-3 pr-20 rounded-xl border border-line bg-paper text-ink placeholder:text-muted resize-none focus:outline-none focus:ring-2 focus:ring-forest/20 focus:border-forest disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full px-4 py-3 pr-20 rounded-xl border border-line bg-paper text-[#263B32] placeholder:text-[#858B80] resize-none focus:outline-none focus:ring-2 focus:ring-forest/20 focus:border-forest disabled:opacity-50 disabled:cursor-not-allowed"
                 rows={3}
                 style={{ maxHeight: '200px' }}
               />
 
-              {/* Character counter */}
               <div className="absolute bottom-3 right-3 flex items-center gap-3">
                 <span
                   className={`text-xs ${
-                    isOverLimit ? 'text-red-600' : 'text-muted'
+                    isOverLimit ? 'text-red-600' : 'text-[#858B80]'
                   }`}
                 >
                   {charCount}/2000
@@ -195,16 +183,14 @@ export default function ChatPage() {
               </div>
             </div>
 
-            {/* Validation error */}
             {currentValidationError && (
               <p className="text-xs text-red-600 mt-2">{currentValidationError}</p>
             )}
 
-            {/* Send button and hints */}
             <div className="flex items-center justify-between mt-3">
-              <p className="text-xs text-muted">
-                Press <kbd className="px-1.5 py-0.5 rounded bg-surface-muted">Enter</kbd> to send,{' '}
-                <kbd className="px-1.5 py-0.5 rounded bg-surface-muted">Shift + Enter</kbd> for new line
+              <p className="text-xs text-[#858B80]">
+                Press <kbd className="px-1.5 py-0.5 rounded bg-white-muted">Enter</kbd> to send,{' '}
+                <kbd className="px-1.5 py-0.5 rounded bg-white-muted">Shift + Enter</kbd> for new line
               </p>
 
               <button

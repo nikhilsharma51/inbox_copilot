@@ -14,13 +14,13 @@ interface ThreadHeaderProps {
 function getStatusIcon(status: string) {
   switch (status) {
     case 'classified':
-      return <CheckCircle size={16} className="text-forest" />;
+      return <CheckCircle size={16} className="text-[#354F42]" />;
     case 'needs_review':
       return <AlertCircle size={16} className="text-terracotta" />;
     case 'failed':
       return <AlertCircle size={16} className="text-terracotta" />;
     default:
-      return <Mail size={16} className="text-muted" />;
+      return <Mail size={16} className="text-[#858B80]" />;
   }
 }
 
@@ -42,15 +42,15 @@ function getStatusLabel(status: string): string {
 function getStatusBadgeColor(status: string): string {
   switch (status) {
     case 'new':
-      return 'bg-surface-muted text-ink';
+      return 'bg-white-muted text-[#263B32]';
     case 'classified':
-      return 'bg-sage text-forest';
+      return 'bg-sage text-[#354F42]';
     case 'needs_review':
       return 'bg-cream text-terracotta';
     case 'failed':
       return 'bg-cream text-terracotta';
     default:
-      return 'bg-surface-muted text-ink';
+      return 'bg-white-muted text-[#263B32]';
   }
 }
 
@@ -62,10 +62,10 @@ export function ThreadHeader({ thread, filterParam = 'all', searchParam = '' }: 
   const colorClasses: Record<string, string> = {
     forest: 'bg-forest text-surface',
     terracotta: 'bg-terracotta text-surface',
-    sage: 'bg-sage text-forest',
+    sage: 'bg-sage text-[#354F42]',
     ink: 'bg-ink text-surface',
-    paper: 'bg-paper text-ink',
-    surface: 'bg-surface-muted text-ink',
+    paper: 'bg-paper text-[#263B32]',
+    surface: 'bg-white-muted text-[#263B32]',
   };
 
   const backUrl = new URLSearchParams();
@@ -81,7 +81,7 @@ export function ThreadHeader({ thread, filterParam = 'all', searchParam = '' }: 
     <div className="border-b border-line pb-6 mb-6">
       <Link
         href={backHref}
-        className="inline-flex items-center gap-2 text-sm text-forest hover:underline mb-4"
+        className="inline-flex items-center gap-2 text-sm text-[#354F42] hover:underline mb-4"
       >
         ← Back to inbox
       </Link>
@@ -91,21 +91,21 @@ export function ThreadHeader({ thread, filterParam = 'all', searchParam = '' }: 
           {initials(name)}
         </div>
         <div className="flex-1 min-w-0">
-          <p className="text-sm font-medium text-ink">{name}</p>
-          <p className="text-sm text-ink-soft truncate">{email}</p>
-          <p className="text-xs text-muted mt-1">{time}</p>
+          <p className="text-sm font-medium text-[#263B32]">{name}</p>
+          <p className="text-sm text-[#263B32]-soft truncate">{email}</p>
+          <p className="text-xs text-[#858B80] mt-1">{time}</p>
         </div>
       </div>
 
-      <h1 className="text-2xl font-serif text-ink mb-4">{thread.subject}</h1>
+      <h1 className="text-2xl font-serif text-[#263B32] mb-4">{thread.subject}</h1>
 
       {thread.summary && (
-        <p className="text-sm text-ink-soft mb-4 leading-relaxed">{thread.summary}</p>
+        <p className="text-sm text-[#263B32]-soft mb-4 leading-relaxed">{thread.summary}</p>
       )}
 
       <div className="flex items-center gap-2 flex-wrap">
         {thread.category && (
-          <span className="inline-block px-2.5 py-1 text-xs font-medium rounded-control bg-surface-muted text-ink">
+          <span className="inline-block px-2.5 py-1 text-xs font-medium rounded-control bg-white-muted text-[#263B32]">
             {thread.category}
           </span>
         )}

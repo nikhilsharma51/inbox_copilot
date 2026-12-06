@@ -116,14 +116,14 @@ export default function SettingsClient() {
     if (!user) {
         return (
             <main className="flex min-h-screen items-center justify-center bg-paper px-6">
-                <div className="w-full max-w-sm rounded-2xl border border-line bg-surface p-8 text-center shadow-sm">
-                    <AlertCircle className="mx-auto mb-4 text-muted" size={32} />
+                <div className="w-full max-w-sm rounded-2xl border border-line bg-white p-8 text-center shadow-sm">
+                    <AlertCircle className="mx-auto mb-4 text-[#858B80]" size={32} />
 
-                    <h2 className="text-lg font-semibold text-ink">
+                    <h2 className="text-lg font-semibold text-[#263B32]">
                         Unable to load settings
                     </h2>
 
-                    <p className="mt-2 text-sm text-ink-soft">
+                    <p className="mt-2 text-sm text-[#263B32]-soft">
                         {error || 'Something went wrong while loading your account.'}
                     </p>
 
@@ -144,15 +144,15 @@ export default function SettingsClient() {
             <div className="mx-auto max-w-3xl px-5 py-10 sm:px-8">
 
                 <div className="mb-10">
-                    <p className="mb-2 text-xs font-semibold uppercase tracking-[0.15em] text-muted">
+                    <p className="mb-2 text-xs font-semibold uppercase tracking-[0.15em] text-[#858B80]">
                         Preferences
                     </p>
 
-                    <h1 className="text-3xl font-semibold tracking-tight text-ink">
+                    <h1 className="text-3xl font-semibold tracking-tight text-[#263B32]">
                         Settings
                     </h1>
 
-                    <p className="mt-2 text-sm text-ink-soft">
+                    <p className="mt-2 text-sm text-[#263B32]-soft">
                         Manage your account and connected services.
                     </p>
                 </div>
@@ -168,19 +168,19 @@ export default function SettingsClient() {
                     </div>
                 )}
 
-                <section className="overflow-hidden rounded-2xl border border-line bg-surface shadow-sm">
+                <section className="overflow-hidden rounded-2xl border border-line bg-white shadow-sm">
 
                     <div className="border-b border-line px-6 py-5 sm:px-8">
                         <div className="flex items-center gap-3">
-                            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-surface-muted">
-                                <UserRound size={19} className="text-forest" />
+                            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white-muted">
+                                <UserRound size={19} className="text-[#354F42]" />
                             </div>
 
                             <div>
-                                <h2 className="font-semibold text-ink">
+                                <h2 className="font-semibold text-[#263B32]">
                                     Account information
                                 </h2>
-                                <p className="text-xs text-muted">
+                                <p className="text-xs text-[#858B80]">
                                     Your personal account details
                                 </p>
                             </div>
@@ -191,49 +191,49 @@ export default function SettingsClient() {
 
                         <div className="flex items-center justify-between gap-4 py-5">
                             <div>
-                                <p className="text-xs font-medium text-ink-soft">Full name</p>
-                                <p className="mt-1 text-sm font-medium text-ink">
+                                <p className="text-xs font-medium text-[#263B32]-soft">Full name</p>
+                                <p className="mt-1 text-sm font-medium text-[#263B32]">
                                     {user.name || 'Not provided'}
                                 </p>
                             </div>
-                            <UserRound size={18} className="text-muted" />
+                            <UserRound size={18} className="text-[#858B80]" />
                         </div>
 
                         <div className="flex items-center justify-between gap-4 py-5">
                             <div className="min-w-0">
-                                <p className="text-xs font-medium text-ink-soft">
+                                <p className="text-xs font-medium text-[#263B32]-soft">
                                     Email address
                                 </p>
-                                <p className="mt-1 truncate text-sm font-medium text-ink">
+                                <p className="mt-1 truncate text-sm font-medium text-[#263B32]">
                                     {user.email}
                                 </p>
                             </div>
-                            <Mail size={18} className="shrink-0 text-muted" />
+                            <Mail size={18} className="shrink-0 text-[#858B80]" />
                         </div>
 
                         <div className="flex items-center justify-between gap-4 py-5">
                             <div className="min-w-0">
-                                <p className="text-xs font-medium text-ink-soft">
+                                <p className="text-xs font-medium text-[#263B32]-soft">
                                     Connected Gmail account
                                 </p>
-                                <p className="mt-1 truncate text-sm font-medium text-ink">
+                                <p className="mt-1 truncate text-sm font-medium text-[#263B32]">
                                     {user.email}
                                 </p>
                             </div>
 
-                            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-sage px-3 py-1.5 text-xs font-medium text-forest">
+                            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-sage px-3 py-1.5 text-xs font-medium text-[#354F42]">
                                 <CheckCircle2 size={13} />
                                 Connected
                             </span>
                         </div>
                     </div>
 
-                    <div className="border-t border-line bg-surface-muted/40 px-6 py-6 sm:px-8">
+                    <div className="border-t border-line bg-white-muted/40 px-6 py-6 sm:px-8">
                         <div className="mb-4">
-                            <h3 className="text-sm font-semibold text-ink">
+                            <h3 className="text-sm font-semibold text-[#263B32]">
                                 Account actions
                             </h3>
-                            <p className="mt-1 text-xs text-muted">
+                            <p className="mt-1 text-xs text-[#858B80]">
                                 Manage your connected services or account.
                             </p>
                         </div>
@@ -243,7 +243,7 @@ export default function SettingsClient() {
                             <button
                                 type="button"
                                 onClick={() => setShowDisconnectModal(true)}
-                                className="group flex w-full items-center justify-between rounded-xl border border-line bg-surface px-4 py-3.5 text-left transition-all hover:border-terracotta/40 hover:bg-orange-50/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest"
+                                className="group flex w-full items-center justify-between rounded-xl border border-line bg-white px-4 py-3.5 text-left transition-all hover:border-terracotta/40 hover:bg-orange-50/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest"
                             >
                                 <div className="flex items-center gap-3">
                                     <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-orange-50 text-terracotta">
@@ -251,16 +251,16 @@ export default function SettingsClient() {
                                     </div>
 
                                     <div>
-                                        <p className="text-sm font-medium text-ink">
+                                        <p className="text-sm font-medium text-[#263B32]">
                                             Disconnect Gmail
                                         </p>
-                                        <p className="mt-0.5 text-xs text-muted">
+                                        <p className="mt-0.5 text-xs text-[#858B80]">
                                             Remove your connected Gmail account
                                         </p>
                                     </div>
                                 </div>
 
-                                <span className="text-muted transition-transform group-hover:translate-x-1">
+                                <span className="text-[#858B80] transition-transform group-hover:translate-x-1">
                                     →
                                 </span>
                             </button>
@@ -268,7 +268,7 @@ export default function SettingsClient() {
                             <button
                                 type="button"
                                 onClick={() => setShowDeleteModal(true)}
-                                className="group flex w-full items-center justify-between rounded-xl border border-line bg-surface px-4 py-3.5 text-left transition-all hover:border-red-200 hover:bg-red-50/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+                                className="group flex w-full items-center justify-between rounded-xl border border-line bg-white px-4 py-3.5 text-left transition-all hover:border-red-200 hover:bg-red-50/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
                             >
                                 <div className="flex items-center gap-3">
                                     <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-red-50 text-red-600">
@@ -279,13 +279,13 @@ export default function SettingsClient() {
                                         <p className="text-sm font-medium text-red-700">
                                             Delete account
                                         </p>
-                                        <p className="mt-0.5 text-xs text-muted">
+                                        <p className="mt-0.5 text-xs text-[#858B80]">
                                             Permanently delete your account and data
                                         </p>
                                     </div>
                                 </div>
 
-                                <span className="text-muted transition-transform group-hover:translate-x-1">
+                                <span className="text-[#858B80] transition-transform group-hover:translate-x-1">
                                     →
                                 </span>
                             </button>
@@ -293,18 +293,18 @@ export default function SettingsClient() {
                     </div>
                 </section>
 
-                <section className="mt-6 rounded-2xl border border-line bg-surface p-6 shadow-sm sm:px-8">
+                <section className="mt-6 rounded-2xl border border-line bg-white p-6 shadow-sm sm:px-8">
                     <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                         <div className="flex items-center gap-3">
-                            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-surface-muted">
-                                <ShieldAlert size={19} className="text-forest" />
+                            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white-muted">
+                                <ShieldAlert size={19} className="text-[#354F42]" />
                             </div>
 
                             <div>
-                                <h3 className="text-sm font-semibold text-ink">
+                                <h3 className="text-sm font-semibold text-[#263B32]">
                                     Session
                                 </h3>
-                                <p className="text-xs font-medium text-ink-soft">
+                                <p className="text-xs font-medium text-[#263B32]-soft">
                                     Sign out of your current session.
                                 </p>
                             </div>
@@ -326,7 +326,7 @@ export default function SettingsClient() {
                     </div>
                 </section>
 
-                <p className="mt-8 text-center text-xs text-muted">
+                <p className="mt-8 text-center text-xs text-[#858B80]">
                     Manage your account securely.
                 </p>
             </div>
