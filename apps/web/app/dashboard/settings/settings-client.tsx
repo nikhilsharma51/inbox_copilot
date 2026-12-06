@@ -191,7 +191,7 @@ export default function SettingsClient() {
 
                         <div className="flex items-center justify-between gap-4 py-5">
                             <div>
-                                <p className="text-xs font-medium text-muted">Full name</p>
+                                <p className="text-xs font-medium text-ink-soft">Full name</p>
                                 <p className="mt-1 text-sm font-medium text-ink">
                                     {user.name || 'Not provided'}
                                 </p>
@@ -201,7 +201,7 @@ export default function SettingsClient() {
 
                         <div className="flex items-center justify-between gap-4 py-5">
                             <div className="min-w-0">
-                                <p className="text-xs font-medium text-muted">
+                                <p className="text-xs font-medium text-ink-soft">
                                     Email address
                                 </p>
                                 <p className="mt-1 truncate text-sm font-medium text-ink">
@@ -213,7 +213,7 @@ export default function SettingsClient() {
 
                         <div className="flex items-center justify-between gap-4 py-5">
                             <div className="min-w-0">
-                                <p className="text-xs font-medium text-muted">
+                                <p className="text-xs font-medium text-ink-soft">
                                     Connected Gmail account
                                 </p>
                                 <p className="mt-1 truncate text-sm font-medium text-ink">
