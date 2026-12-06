@@ -20,11 +20,6 @@ def _parse_html(html: str) -> str:
     for comment in soup.find_all(string=lambda text: isinstance(text, str) and text.strip().startswith('<!--')):
         comment.extract()
     
-    comments = soup.find_all(string=lambda text: isinstance(text, type(soup.contents[0])) if soup.contents else False)
-    for item in soup.contents[:]:
-        if isinstance(item, type(soup.contents[0]).__bases__[0]) if hasattr(type(soup.contents[0]), '__bases__') else False:
-            continue
-    
     for element in soup.find_all(True):
         style_attr = element.get('style', '')
         if style_attr:
@@ -39,9 +34,8 @@ def _parse_html(html: str) -> str:
 def _normalize(text: str) -> str:
     text = unicodedata.normalize('NFKC', text)
     zero_width_chars = '\u200b\u200c\u200d\u2060\ufeff'
-    for char in zero_width_chars:
-        text = text.replace(char, '')
-    return text
+    trans_table = str.maketrans('', '', zero_width_chars)
+    return text.translate(trans_table)
 
 
 def _cut_quoted_and_signatures(text: str) -> str:
@@ -66,14 +60,11 @@ def _cut_quoted_and_signatures(text: str) -> str:
     ]
     
     lines = text.split('\n')
-    cutoff_index = len(lines)
-    for i, line in enumerate(lines):
-        for marker in signature_markers:
-            if re.search(marker, line, re.IGNORECASE):
-                cutoff_index = i
-                break
-        if cutoff_index != len(lines):
-            break
+    cutoff_index = next(
+        (i for i, line in enumerate(lines) 
+         if any(re.search(marker, line, re.IGNORECASE) for marker in signature_markers)),
+        len(lines)
+    )
     
     text = '\n'.join(lines[:cutoff_index])
     return text.rstrip()

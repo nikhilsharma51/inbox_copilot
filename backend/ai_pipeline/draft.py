@@ -7,6 +7,17 @@ from ai_pipeline.llm import get_llm, call_with_retry
 from ai_pipeline.config import DRAFT_MODEL
 from ai_pipeline.preprocess import clean_email
 
+_URL_PATTERN = re.compile(r'https?://[^\s]+')
+_URL_DOMAIN_PATTERN = re.compile(r'https?://([^\s/]+)')
+_EMAIL_PATTERN = re.compile(r'\b[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\b')
+_MARKDOWN_IMAGE_PATTERN = re.compile(r'!\[.*?\]\(.*?\)')
+_HTML_TAG_PATTERN = re.compile(r'<[^>]+>')
+_API_KEY_PATTERNS = [
+    re.compile(r'gsk_\w+'),
+    re.compile(r'ya29\.\w+'),
+    re.compile(r'AIza\w+')
+]
+
 
 class DraftFailed(Exception):
     pass
@@ -162,30 +173,26 @@ def flag_draft(draft: DraftOut, thread, instruction: str) -> list[str]:
     thread_lower = thread_text.lower()
     instruction_lower = instruction.lower()
     
-    urls = re.findall(r'https?://[^\s]+', draft.body)
-    for url in urls:
-        domain = re.search(r'https?://([^\s/]+)', url).group(1) if re.search(r'https?://([^\s/]+)', url) else ''
+    for url in _URL_PATTERN.findall(draft.body):
+        domain_match = _URL_DOMAIN_PATTERN.search(url)
+        domain = domain_match.group(1) if domain_match else ''
         if domain and domain not in thread_lower and domain not in instruction_lower:
             warnings.append(f"URL {url} not found in thread or instruction")
     
-    emails = re.findall(r'\b[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\b', draft.body)
-    for email in emails:
+    for email in _EMAIL_PATTERN.findall(draft.body):
         if email.lower() not in thread_lower and email.lower() not in instruction_lower:
             warnings.append(f"Email address {email} not found in thread or instruction")
     
-    if re.search(r'!\[.*?\]\(.*?\)', draft.body):
+    if _MARKDOWN_IMAGE_PATTERN.search(draft.body):
         warnings.append("Markdown image detected in draft")
     
-    if re.search(r'<[^>]+>', draft.body):
+    if _HTML_TAG_PATTERN.search(draft.body):
         warnings.append("HTML tag detected in draft")
     
-    if re.search(r'gsk_\w+', draft.body):
-        warnings.append("API key pattern (gsk_) detected")
-    
-    if re.search(r'ya29\.\w+', draft.body):
-        warnings.append("API key pattern (ya29.) detected")
-    
-    if re.search(r'AIza\w+', draft.body):
-        warnings.append("API key pattern (AIza) detected")
+    for pattern in _API_KEY_PATTERNS:
+        if pattern.search(draft.body):
+            pattern_name = pattern.pattern.split('_')[0] if '_' in pattern.pattern else pattern.pattern[:4]
+            warnings.append(f"API key pattern ({pattern_name}) detected")
+            break
     
     return warnings

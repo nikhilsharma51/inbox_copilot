@@ -41,3 +41,25 @@ def call_with_retry(fn, sleep_fn=None):
                 retry_count += 1
             else:
                 raise
+
+
+def parse_structured_response(response, schema_class):
+    if response is None:
+        return None, 0
+    
+    parsed = response
+    usage_tokens = 0
+    
+    if isinstance(response, dict):
+        if 'parsed' in response:
+            parsed = response['parsed']
+            if 'raw' in response and hasattr(response['raw'], 'usage_metadata'):
+                usage_tokens = getattr(response['raw'].usage_metadata, 'total_tokens', 0)
+    
+    if not isinstance(parsed, schema_class):
+        if isinstance(parsed, dict):
+            parsed = schema_class(**parsed)
+        else:
+            return None, 0
+    
+    return parsed, usage_tokens

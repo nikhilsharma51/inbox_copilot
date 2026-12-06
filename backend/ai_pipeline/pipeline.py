@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.db import Thread, Category
 from ai_pipeline.classify import classify_thread
-from ai_pipeline.config import CLASSIFY_SLEEP_MIN, CLASSIFY_SLEEP_MAX
+from ai_pipeline.config import CLASSIFY_SLEEP_MIN, CLASSIFY_SLEEP_MAX, DEFAULT_CATEGORIES
 
 logger = logging.getLogger(__name__)
 
@@ -16,16 +16,7 @@ def classify_new_threads(db: Session, user, mail, limit: int = 25, sleep_fn=None
         sleep_fn = time.sleep
     
     categories = db.query(Category).filter(Category.user_id == user.id).all()
-    category_list = [(c.name, c.description) for c in categories]
-    
-    if not category_list:
-        category_list = [
-            ("Internship", "Internship opportunities"),
-            ("Placement", "Placement and job offers"),
-            ("Newsletter", "Newsletters and updates"),
-            ("Hackathon", "Hackathon events"),
-            ("Other", "Other emails")
-        ]
+    category_list = [(c.name, c.description) for c in categories] or DEFAULT_CATEGORIES
     
     threads = db.query(Thread).filter(
         Thread.user_id == user.id,
