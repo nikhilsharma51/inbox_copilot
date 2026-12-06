@@ -304,7 +304,7 @@ export default function SettingsClient() {
                                 <h3 className="text-sm font-semibold text-ink">
                                     Session
                                 </h3>
-                                <p className="mt-1 text-xs text-muted">
+                                <p className="text-xs font-medium text-ink-soft">
                                     Sign out of your current session.
                                 </p>
                             </div>
