@@ -1,5 +1,6 @@
 "use client"
 import { Inbox } from 'lucide-react';
+import { useSearchParams } from 'next/navigation';
 import { useThreads } from '@/contexts/ThreadsContext';
 import { SyncButton } from '@/components/dashboard/SyncButton';
 import { ClassifyButton } from '@/components/dashboard/ClassifyButton';
@@ -7,6 +8,8 @@ import { ThreadList } from '@/components/thread/ThreadList';
 
 export default function DashboardPage() {
     const { threads, refetchThreads } = useThreads();
+    const searchParams = useSearchParams();
+    const filter = searchParams.get('filter') ?? 'all';
 
     return (
         <main className="min-h-full flex-1 bg-paper px-5 py-8 md:px-8 md:py-10">
@@ -55,16 +58,16 @@ export default function DashboardPage() {
                                 className="text-[#263B32]-soft"
                             />
                             <h2 className="text-sm font-semibold text-[#354F42]">
-                                All conversations
+                                {filter === 'needs_reply' ? 'Needs reply' : filter === 'needs_review' ? 'Needs review' : 'All conversations'}
                             </h2>
                         </div>
 
                         <span className="rounded-control bg-white-muted px-2.5 py-1 text-xs font-medium text-[#858B80]">
-                            All mail
+                            {filter === 'needs_reply' ? 'Needs reply' : filter === 'needs_review' ? 'Needs review' : 'All mail'}
                         </span>
                     </div>
 
-                    <ThreadList />
+                    <ThreadList filter={filter} />
                 </section>
             </div>
         </main>

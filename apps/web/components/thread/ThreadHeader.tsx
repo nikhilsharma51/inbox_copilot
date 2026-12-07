@@ -78,51 +78,61 @@ export function ThreadHeader({ thread, filterParam = 'all', searchParam = '' }: 
   const backHref = `/dashboard${backUrl.size > 0 ? '?' + backUrl.toString() : ''}`;
 
   return (
-    <div className="border-b border-line pb-6 mb-6">
-      <Link
-        href={backHref}
-        className="inline-flex items-center gap-2 text-sm text-[#354F42] hover:underline mb-4"
-      >
-        ← Back to inbox
-      </Link>
+<div className="mb-6 border-b border-line pb-6">
+    <Link
+      href={backHref}
+      className="mb-5 inline-flex items-center gap-2 text-sm font-medium text-[#354F42] transition-colors hover:text-[#354F42]-hover"
+    >
+      <span aria-hidden="true">←</span>
+      <span>Back to inbox</span>
+    </Link>
 
-      <div className="flex gap-4 mb-4">
-        <div className={`flex-shrink-0 w-12 h-12 rounded-full flex items-center justify-center font-semibold text-sm ${colorClasses[color]}`}>
-          {initials(name)}
-        </div>
-        <div className="flex-1 min-w-0">
-          <p className="text-sm font-medium text-[#263B32]">{name}</p>
-          <p className="text-sm text-[#263B32]-soft truncate">{email}</p>
-          <p className="text-xs text-[#858B80] mt-1">{time}</p>
-        </div>
-      </div>
-
-      <h1 className="text-2xl font-serif text-[#263B32] mb-4">{thread.subject}</h1>
-
-      {thread.summary && (
-        <p className="text-sm text-[#263B32]-soft mb-4 leading-relaxed">{thread.summary}</p>
-      )}
-
-      <div className="flex items-center gap-2 flex-wrap">
-        {thread.category && (
-          <span className="inline-block px-2.5 py-1 text-xs font-medium rounded-control bg-white-muted text-[#263B32]">
-            {thread.category}
-          </span>
-        )}
-
-        <div className="flex items-center gap-2">
-          {getStatusIcon(thread.status)}
-          <span className={`inline-block px-2.5 py-1 text-xs font-medium rounded-control ${getStatusBadgeColor(thread.status)}`}>
-            {getStatusLabel(thread.status)}
-          </span>
-        </div>
-
-        {thread.priority !== null && thread.priority >= 3 && (
-          <span className="inline-block px-2.5 py-1 text-xs font-medium rounded-control bg-terracotta text-surface">
-            High priority
-          </span>
-        )}
+    <div className="mb-5 flex items-start">
+      <div className="min-w-0">
+        <p className="text-sm font-semibold text-[#263B32]">
+          {name}
+        </p>
+        <p className="mt-0.5 truncate text-sm text-[#263B32]-soft">
+          {email}
+        </p>
+        <p className="mt-1 text-xs text-[#858B80]">
+          {time}
+        </p>
       </div>
     </div>
+
+    <h1 className="mb-3 font-serif text-2xl leading-snug text-[#263B32]">
+      {thread.subject}
+    </h1>
+
+    {thread.summary && (
+      <p className="mb-4 max-w-3xl text-sm leading-relaxed text-[#263B32]-soft">
+        {thread.summary}
+      </p>
+    )}
+
+    <div className="flex flex-wrap items-center gap-2">
+      {thread.category && (
+        <span className="inline-flex items-center rounded-control bg-white-muted px-2.5 py-1 text-xs font-medium text-[#263B32]">
+          {thread.category}
+        </span>
+      )}
+
+      <div className="flex items-center gap-2">
+        {getStatusIcon(thread.status)}
+        <span
+          className={`inline-flex items-center rounded-control px-2.5 py-1 text-xs font-medium ${getStatusBadgeColor(thread.status)}`}
+        >
+          {getStatusLabel(thread.status)}
+        </span>
+      </div>
+
+      {thread.priority !== null && thread.priority >= 3 && (
+        <span className="inline-flex items-center rounded-control bg-cream px-2.5 py-1 text-xs font-medium text-terracotta">
+          High priority
+        </span>
+      )}
+    </div>
+  </div>
   );
 }

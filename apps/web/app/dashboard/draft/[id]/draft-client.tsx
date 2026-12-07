@@ -1,7 +1,20 @@
+
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useParams, useRouter } from 'next/navigation';
+import {
+    AlertCircle,
+    ArrowLeft,
+    Check,
+    ChevronRight,
+    Clock,
+    FileText,
+    LoaderCircle,
+    Send,
+    Trash2,
+    X,
+} from 'lucide-react';
 import { Draft, Thread } from '@/lib/types';
 import { api, APIError } from '@/lib/api';
 import { useAutosave } from '@/hooks/useAutosave';
@@ -21,8 +34,11 @@ export default function DraftClient() {
     const [body, setBody] = useState('');
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+    const [actionError, setActionError] = useState<string | null>(null);
     const [showDiscardConfirm, setShowDiscardConfirm] = useState(false);
     const [isDiscarding, setIsDiscarding] = useState(false);
+    const [loadVersion, setLoadVersion] = useState(0);
+
     const modalRef = useRef<HTMLDivElement>(null);
 
     const { saveState, warnings, hasPlaceholder, debouncedSave, flushSave } =
@@ -33,16 +49,19 @@ export default function DraftClient() {
                         subject: data.subject,
                         body: data.body,
                     });
+
                     return { warnings: updated.warnings || [] };
                 } catch (err) {
                     if (err instanceof APIError && err.status === 409) {
-                        const reloaded = await api.drafts.list(draft?.thread_id || '').then(
-                            (drafts) => drafts.find((d) => d.id === draftId)
-                        );
+                        const reloaded = await api.drafts.list(
+                            draft?.thread_id || ''
+                        ).then((drafts) => drafts.find((item) => item.id === draftId));
+
                         if (reloaded && READ_ONLY_STATUSES.includes(reloaded.status)) {
                             setDraft(reloaded);
                         }
                     }
+
                     throw err;
                 }
             },
@@ -58,24 +77,41 @@ export default function DraftClient() {
     });
 
     useEffect(() => {
+        let cancelled = false;
+
         const loadDraft = async () => {
+            setLoading(true);
+            setError(null);
+
             try {
                 const foundDraft = await api.drafts.get(draftId);
+                const threadData = await api.threads.get(foundDraft.thread_id);
+
+                if (cancelled) return;
+
                 setDraft(foundDraft);
                 setSubject(foundDraft.subject);
                 setBody(foundDraft.body);
-
-                const threadData = await api.threads.get(foundDraft.thread_id);
                 setThread(threadData);
             } catch (err) {
-                setError(err instanceof Error ? err.message : 'Failed to load draft');
+                if (cancelled) return;
+
+                setError(
+                    err instanceof Error ? err.message : 'Failed to load draft'
+                );
             } finally {
-                setLoading(false);
+                if (!cancelled) {
+                    setLoading(false);
+                }
             }
         };
 
         loadDraft();
-    }, [draftId]);
+
+        return () => {
+            cancelled = true;
+        };
+    }, [draftId, loadVersion]);
 
     useEffect(() => {
         const handleBeforeUnload = (e: BeforeUnloadEvent) => {
@@ -86,17 +122,59 @@ export default function DraftClient() {
         };
 
         window.addEventListener('beforeunload', handleBeforeUnload);
-        return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+
+        return () => {
+            window.removeEventListener('beforeunload', handleBeforeUnload);
+        };
     }, [saveState]);
 
     useEffect(() => {
-        if (sendFlow.sendState === 'confirming' && modalRef.current) {
-            modalRef.current.focus();
+        if (
+            sendFlow.sendState === 'confirming' ||
+            sendFlow.sendState === 'sending' ||
+            sendFlow.sendState === 'error' ||
+            showDiscardConfirm
+        ) {
+            modalRef.current?.focus();
         }
-    }, [sendFlow.sendState]);
+    }, [sendFlow.sendState, showDiscardConfirm]);
+
+    useEffect(() => {
+        const handleEscape = (event: globalThis.KeyboardEvent) => {
+            if (event.key !== 'Escape') return;
+
+            if (sendFlow.sendState === 'confirming') {
+                sendFlow.closeModal();
+                return;
+            }
+
+            if (sendFlow.sendState === 'error') {
+                sendFlow.closeModal();
+                return;
+            }
+
+            if (showDiscardConfirm && !isDiscarding) {
+                setShowDiscardConfirm(false);
+                setActionError(null);
+            }
+        };
+
+        window.addEventListener('keydown', handleEscape);
+
+        return () => {
+            window.removeEventListener('keydown', handleEscape);
+        };
+    }, [
+        sendFlow.sendState,
+        sendFlow.closeModal,
+        showDiscardConfirm,
+        isDiscarding,
+    ]);
 
     const handleSubjectChange = (value: string) => {
         setSubject(value);
+        setActionError(null);
+
         if (!READ_ONLY_STATUSES.includes(draft?.status || '')) {
             debouncedSave(value, body);
         }
@@ -104,34 +182,38 @@ export default function DraftClient() {
 
     const handleBodyChange = (value: string) => {
         setBody(value);
+        setActionError(null);
+
         if (!READ_ONLY_STATUSES.includes(draft?.status || '')) {
             debouncedSave(subject, value);
         }
     };
 
     const handleDiscard = async () => {
-        if (!draft) return;
+        if (!draft || isDiscarding) return;
+
         setIsDiscarding(true);
+        setActionError(null);
+
         try {
             await api.drafts.discard(draft.id);
             router.push(`/dashboard/thread/${draft.thread_id}`);
         } catch (err) {
-            setError(err instanceof Error ? err.message : 'Failed to discard draft');
+            setActionError(
+                err instanceof Error ? err.message : 'Failed to discard draft'
+            );
             setIsDiscarding(false);
         }
     };
 
-    const handleRetry = async () => {
+    const handleRetry = () => {
         if (saveState === 'failed' && draft) {
             debouncedSave(subject, body);
         }
     };
 
-    const handleKeyDown = (e: React.KeyboardEvent) => {
-        if (
-            e.key === 'Escape' &&
-            sendFlow.sendState === 'confirming'
-        ) {
+    const handleModalKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+        if (e.key === 'Escape' && sendFlow.sendState === 'confirming') {
             sendFlow.closeModal();
         }
     };
@@ -146,254 +228,544 @@ export default function DraftClient() {
 
     if (loading) {
         return (
-            <div className="flex items-center justify-center min-h-screen">
-                <div className="text-gray-600">Loading draft...</div>
-            </div>
+            <main className="flex min-h-full flex-1 items-center justify-center bg-paper px-5 py-12">
+                <div className="flex flex-col items-center gap-4">
+                    <LoaderCircle
+                        size={26}
+                        className="animate-spin text-[#354F42]"
+                        aria-hidden="true"
+                    />
+                    <p className="text-sm text-[#263B32]-soft">Loading your draft...</p>
+                </div>
+            </main>
         );
     }
 
     if (error || !draft || !thread) {
         return (
-            <div className="flex items-center justify-center min-h-screen">
-                <div className="text-red-600">{error || 'Draft not found'}</div>
-            </div>
+            <main className="flex min-h-full flex-1 items-center justify-center bg-paper px-5 py-12">
+                <div className="w-full max-w-md rounded-card border border-line bg-white p-8 text-center shadow-sm">
+                    <div className="mx-auto mb-4 flex size-11 items-center justify-center rounded-full bg-cream text-terracotta">
+                        <AlertCircle size={20} aria-hidden="true" />
+                    </div>
+
+                    <h2 className="text-base font-semibold text-[#263B32]">
+                        Unable to open draft
+                    </h2>
+
+                    <p className="mt-2 text-sm leading-relaxed text-[#263B32]-soft">
+                        {error || 'Draft not found.'}
+                    </p>
+
+                    <div className="mt-6 flex justify-center gap-3">
+                        <button
+                            type="button"
+                            onClick={() => router.back()}
+                            className="rounded-control border border-line px-4 py-2 text-sm font-medium text-[#263B32]-soft transition-colors hover:bg-white-muted"
+                        >
+                            Go back
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={() => setLoadVersion((prev) => prev + 1)}
+                            className="rounded-control bg-forest px-4 py-2 text-sm font-medium text-surface transition-colors hover:bg-forest-hover"
+                        >
+                            Try again
+                        </button>
+                    </div>
+                </div>
+            </main>
         );
     }
 
     const isReadOnly = READ_ONLY_STATUSES.includes(draft.status);
+
+    const sentDate = draft.sent_at
+        ? new Date(draft.sent_at).toLocaleString()
+        : null;
+
     const statusBanner =
         draft.status === 'sent'
-            ? `Sent on ${new Date(draft.sent_at || '').toLocaleString()}`
+            ? sentDate
+                ? `Sent on ${sentDate}`
+                : 'This email has been sent.'
             : draft.status === 'discarded'
-                ? 'This draft was discarded'
+                ? 'This draft was discarded.'
                 : draft.status === 'sending'
-                    ? 'Send in progress or unconfirmed'
+                    ? 'Send in progress or awaiting confirmation.'
                     : null;
 
+    const saveStatus = {
+        saving: {
+            label: 'Saving changes...',
+            icon: LoaderCircle,
+            style: 'text-[#858B80]',
+        },
+        idle: {
+            label: 'All changes saved',
+            icon: Check,
+            style: 'text-[#354F42]',
+        },
+        failed: {
+            label: 'Unable to save changes',
+            icon: AlertCircle,
+            style: 'text-terracotta',
+        },
+    }[saveState];
+
+    const SaveIcon = saveStatus.icon;
+
     return (
-        <div className="min-h-screen bg-gray-50 p-6">
-            <div className="max-w-2xl mx-auto">
-                <div className="mb-6">
+        <main className="min-h-full flex-1 bg-paper px-5 py-8 md:px-8 md:py-10">
+            <div className="mx-auto max-w-3xl">
+                <div className="mb-7">
                     <Link
                         href={`/dashboard/thread/${thread.id}`}
-                        className="text-blue-600 hover:underline mb-4 block"
+                        className="group inline-flex items-center gap-2 text-sm font-medium text-[#263B32]-soft transition-colors hover:text-[#354F42]"
                     >
-                        ← Back to {thread.subject}
+                        <ArrowLeft
+                            size={16}
+                            className="transition-transform group-hover:-translate-x-0.5"
+                            aria-hidden="true"
+                        />
+                        Back to conversation
                     </Link>
+
+                    <div className="mt-6 flex flex-wrap items-start justify-between gap-4">
+                        <div>
+                            <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-[#858B80]">
+                                <FileText size={14} aria-hidden="true" />
+                                Email draft
+                            </div>
+
+                            <h1 className="mt-2 text-2xl font-semibold tracking-tight text-[#263B32]">
+                                {draft.status === 'sent'
+                                    ? 'Sent email'
+                                    : draft.status === 'discarded'
+                                        ? 'Discarded draft'
+                                        : 'Compose reply'}
+                            </h1>
+
+                            <p className="mt-1 text-sm text-[#263B32]-soft">
+                                {thread.subject || 'Untitled conversation'}
+                            </p>
+                        </div>
+
+                        <span
+                            className={`rounded-control px-3 py-1.5 text-xs font-semibold capitalize ${draft.status === 'draft'
+                                    ? 'bg-sage text-[#354F42]'
+                                    : draft.status === 'sent'
+                                        ? 'bg-white-muted text-[#263B32]-soft'
+                                        : draft.status === 'discarded'
+                                            ? 'bg-white-muted text-[#858B80]'
+                                            : 'bg-cream text-terracotta'
+                                }`}
+                        >
+                            {draft.status}
+                        </span>
+                    </div>
                 </div>
 
                 {isReadOnly && statusBanner && (
-                    <div className="mb-6 p-4 bg-blue-50 border border-blue-200 rounded-md text-blue-800">
-                        {statusBanner}
+                    <div className="mb-5 flex items-start gap-3 rounded-control border border-line bg-white p-4">
+                        <Clock
+                            size={17}
+                            className="mt-0.5 shrink-0 text-[#263B32]-soft"
+                            aria-hidden="true"
+                        />
+                        <p className="text-sm leading-relaxed text-[#263B32]-soft">
+                            {statusBanner}
+                        </p>
                     </div>
                 )}
 
                 {sendFlow.errorType === 'reconnect_needed' && (
-                    <div className="mb-6 p-4 bg-amber-50 border border-amber-200 rounded-md text-amber-800">
-                        {sendFlow.errorMessage}
+                    <div className="mb-5 flex items-start gap-3 rounded-control border border-terracotta/20 bg-cream p-4">
+                        <AlertCircle
+                            size={17}
+                            className="mt-0.5 shrink-0 text-terracotta"
+                            aria-hidden="true"
+                        />
+                        <div className="text-sm leading-relaxed text-terracotta">
+                            {sendFlow.errorMessage}
+                            <Link
+                                href="/dashboard/settings"
+                                className="ml-1 font-semibold underline underline-offset-2"
+                            >
+                                Reconnect Gmail
+                            </Link>
+                        </div>
                     </div>
                 )}
 
                 {warnings.length > 0 && (
-                    <div className="mb-6 flex flex-wrap gap-2">
-                        {warnings.map((warning, idx) => (
-                            <div
-                                key={idx}
-                                className="px-3 py-1 bg-amber-100 text-amber-800 rounded-full text-sm"
-                            >
-                                {warning}
-                            </div>
-                        ))}
-                    </div>
-                )}
+                    <div className="mb-5 rounded-control border border-terracotta/20 bg-cream p-4">
+                        <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-terracotta">
+                            <AlertCircle size={16} aria-hidden="true" />
+                            Review before sending
+                        </div>
 
-                {draft.to_addr && (
-                    <div className="mb-4 p-3 bg-gray-100 rounded-md text-sm">
-                        <strong>To:</strong> {draft.to_addr}
-                    </div>
-                )}
-
-                <div className="bg-white rounded-lg shadow-sm p-6 space-y-4">
-                    <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-2">
-                            Subject
-                        </label>
-                        <input
-                            type="text"
-                            value={subject}
-                            onChange={(e) => handleSubjectChange(e.target.value)}
-                            disabled={isReadOnly}
-                            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100"
-                        />
-                    </div>
-
-                    <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-2">
-                            Message
-                        </label>
-                        <textarea
-                            value={body}
-                            onChange={(e) => handleBodyChange(e.target.value)}
-                            disabled={isReadOnly}
-                            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100 h-64"
-                            style={{ whiteSpace: 'pre-wrap', wordWrap: 'break-word' }}
-                        />
-                    </div>
-
-                    {!isReadOnly && (
-                        <div className="flex items-center justify-between pt-4 border-t">
-                            <div className="text-sm">
-                                {saveState === 'saving' && (
-                                    <span className="text-gray-600">Saving…</span>
-                                )}
-                                {saveState === 'idle' && (
-                                    <span className="text-green-600">Saved</span>
-                                )}
-                                {saveState === 'failed' && (
-                                    <span className="text-red-600">Save failed</span>
-                                )}
-                            </div>
-
-                            <div className="flex gap-2">
-                                {saveState === 'failed' && (
-                                    <button
-                                        onClick={handleRetry}
-                                        className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50"
-                                    >
-                                        Retry
-                                    </button>
-                                )}
-
-                                {draft.status === 'draft' && (
-                                    <button
-                                        onClick={() => setShowDiscardConfirm(true)}
-                                        className="px-4 py-2 bg-gray-200 text-gray-700 rounded-md hover:bg-gray-300"
-                                    >
-                                        Discard
-                                    </button>
-                                )}
-
-                                <button
-                                    onClick={sendFlow.openConfirmation}
-                                    disabled={isSendDisabled}
-                                    title={
-                                        hasPlaceholder(body)
-                                            ? 'Remove [[...]] placeholders before sending'
-                                            : ''
-                                    }
-                                    className="px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                        <div className="flex flex-wrap gap-2">
+                            {warnings.map((warning, index) => (
+                                <span
+                                    key={index}
+                                    className="rounded-control bg-white/70 px-2.5 py-1 text-xs text-terracotta"
                                 >
-                                    Send
-                                </button>
+                                    {warning}
+                                </span>
+                            ))}
+                        </div>
+                    </div>
+                )}
+
+                <section className="overflow-hidden rounded-card border border-line bg-white shadow-sm">
+                    {draft.to_addr && (
+                        <div className="border-b border-line px-5 py-4 md:px-7">
+                            <div className="flex items-center gap-3">
+                                <span className="w-16 shrink-0 text-xs font-semibold uppercase tracking-wide text-[#858B80]">
+                                    To
+                                </span>
+                                <p className="min-w-0 break-all text-sm text-[#263B32]">
+                                    {draft.to_addr}
+                                </p>
                             </div>
                         </div>
                     )}
-                </div>
+
+                    <div className="space-y-6 p-5 md:p-7">
+                        <div>
+                            <label
+                                htmlFor="draft-subject"
+                                className="mb-2 block text-xs font-semibold uppercase tracking-wide text-[#858B80]"
+                            >
+                                Subject
+                            </label>
+
+                            <input
+                                id="draft-subject"
+                                type="text"
+                                value={subject}
+                                onChange={(e) => handleSubjectChange(e.target.value)}
+                                disabled={isReadOnly}
+                                placeholder="Enter email subject"
+                                className="w-full rounded-control border border-line bg-white-muted/50 px-4 py-3 text-sm font-medium text-[#263B32] outline-none transition-colors placeholder:text-[#858B80] focus:border-forest focus:ring-2 focus:ring-forest/10 disabled:cursor-not-allowed disabled:bg-white-muted disabled:text-[#263B32]-soft"
+                            />
+                        </div>
+
+                        <div>
+                            <div className="mb-2 flex items-center justify-between gap-3">
+                                <label
+                                    htmlFor="draft-body"
+                                    className="block text-xs font-semibold uppercase tracking-wide text-[#858B80]"
+                                >
+                                    Message
+                                </label>
+
+                                {!isReadOnly && (
+                                    <span className="text-xs text-[#858B80]">
+                                        Your reply
+                                    </span>
+                                )}
+                            </div>
+
+                            <textarea
+                                id="draft-body"
+                                value={body}
+                                onChange={(e) => handleBodyChange(e.target.value)}
+                                disabled={isReadOnly}
+                                placeholder="Write your reply..."
+                                className="min-h-[360px] w-full resize-y rounded-control border border-line bg-white-muted/30 px-4 py-4 text-sm leading-7 text-[#263B32] outline-none transition-colors placeholder:text-[#858B80] focus:border-forest focus:ring-2 focus:ring-forest/10 disabled:cursor-not-allowed disabled:bg-white-muted disabled:text-[#263B32]-soft"
+                                style={{
+                                    whiteSpace: 'pre-wrap',
+                                    overflowWrap: 'break-word',
+                                }}
+                            />
+                        </div>
+
+                        {!isReadOnly && (
+                            <div className="flex flex-col gap-4 border-t border-line pt-5 sm:flex-row sm:items-center sm:justify-between">
+                                <div className="flex min-h-6 items-center gap-2">
+                                    <SaveIcon
+                                        size={15}
+                                        className={`${saveStatus.style} ${saveState === 'saving' ? 'animate-spin' : ''
+                                            }`}
+                                        aria-hidden="true"
+                                    />
+
+                                    <span className={`text-xs font-medium ${saveStatus.style}`}>
+                                        {saveStatus.label}
+                                    </span>
+                                </div>
+
+                                <div className="flex flex-wrap items-center gap-2">
+                                    {saveState === 'failed' && (
+                                        <button
+                                            type="button"
+                                            onClick={handleRetry}
+                                            className="rounded-control border border-line px-4 py-2.5 text-sm font-medium text-[#263B32]-soft transition-colors hover:bg-white-muted"
+                                        >
+                                            Retry save
+                                        </button>
+                                    )}
+
+                                    {draft.status === 'draft' && (
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setActionError(null);
+                                                setShowDiscardConfirm(true);
+                                            }}
+                                            className="inline-flex items-center gap-2 rounded-control px-4 py-2.5 text-sm font-medium text-terracotta transition-colors hover:bg-cream focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-terracotta"
+                                        >
+                                            <Trash2 size={15} aria-hidden="true" />
+                                            Discard
+                                        </button>
+                                    )}
+
+                                    <button
+                                        type="button"
+                                        onClick={sendFlow.openConfirmation}
+                                        disabled={isSendDisabled}
+                                        title={
+                                            hasPlaceholder(body)
+                                                ? 'Remove [[...]] placeholders before sending'
+                                                : ''
+                                        }
+                                        className="inline-flex items-center justify-center gap-2 rounded-control bg-forest px-5 py-2.5 text-sm font-semibold text-surface shadow-sm transition-colors hover:bg-forest-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                                    >
+                                        <Send size={15} aria-hidden="true" />
+                                        Send email
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+
+                        {actionError && (
+                            <p
+                                role="alert"
+                                className="flex items-start gap-2 text-sm text-terracotta"
+                            >
+                                <AlertCircle
+                                    size={16}
+                                    className="mt-0.5 shrink-0"
+                                    aria-hidden="true"
+                                />
+                                {actionError}
+                            </p>
+                        )}
+
+                        {isReadOnly && (
+                            <div className="border-t border-line pt-4">
+                                <p className="text-xs text-[#858B80]">
+                                    This draft is read-only. Editing and sending are unavailable.
+                                </p>
+                            </div>
+                        )}
+                    </div>
+                </section>
             </div>
 
-            {(sendFlow.sendState === 'confirming' || sendFlow.sendState === 'sending') && (
-                <div
-                    className="fixed inset-0 bg-black/50 flex items-center justify-center"
-                    onClick={sendFlow.sendState === 'confirming' ? sendFlow.closeModal : undefined}
-                >
+            {(sendFlow.sendState === 'confirming' ||
+                sendFlow.sendState === 'sending') && (
                     <div
-                        ref={modalRef}
-                        tabIndex={-1}
-                        onClick={(e) => e.stopPropagation()}
-                        onKeyDown={handleKeyDown}
-                        className="bg-white rounded-lg shadow-lg p-6 max-w-md w-full"
+                        className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-[2px]"
+                        onClick={
+                            sendFlow.sendState === 'confirming'
+                                ? sendFlow.closeModal
+                                : undefined
+                        }
                     >
-                        <h2 className="text-lg font-semibold mb-4">Send email?</h2>
-
-                        {draft.to_addr && (
-                            <div className="mb-4 p-3 bg-gray-100 rounded-md text-sm">
-                                <strong>To:</strong> {draft.to_addr}
-                            </div>
-                        )}
-
-                        <div className="mb-4 p-3 bg-gray-100 rounded-md text-sm">
-                            <strong>Subject:</strong> {subject}
-                        </div>
-
-                        <div className="mb-4 p-3 bg-gray-100 rounded-md text-sm h-32 overflow-y-auto whitespace-pre-wrap">
-                            {body}
-                        </div>
-
-                        {warnings.length > 0 && (
-                            <div className="mb-4 flex flex-wrap gap-2">
-                                {warnings.map((warning, idx) => (
-                                    <div
-                                        key={idx}
-                                        className="px-3 py-1 bg-amber-100 text-amber-800 rounded-full text-sm"
-                                    >
-                                        {warning}
+                        <div
+                            ref={modalRef}
+                            role="dialog"
+                            aria-modal="true"
+                            aria-labelledby="send-confirm-title"
+                            tabIndex={-1}
+                            onClick={(e) => e.stopPropagation()}
+                            onKeyDown={handleModalKeyDown}
+                            className="w-full max-w-md rounded-card border border-line bg-white p-6 shadow-xl outline-none sm:p-7"
+                        >
+                            <div className="mb-5 flex items-start justify-between gap-4">
+                                <div>
+                                    <div className="mb-3 flex size-10 items-center justify-center rounded-full bg-sage text-[#354F42]">
+                                        <Send size={18} aria-hidden="true" />
                                     </div>
-                                ))}
-                            </div>
-                        )}
 
-                        <div className="flex gap-3">
-                            <button
-                                onClick={sendFlow.closeModal}
-                                disabled={sendFlow.sendState === 'sending'}
-                                className="flex-1 px-4 py-2 bg-gray-200 text-gray-700 rounded-md hover:bg-gray-300 disabled:opacity-50"
-                            >
-                                Cancel
-                            </button>
-                            <button
-                                onClick={sendFlow.handleSend}
-                                disabled={sendFlow.sendState === 'sending'}
-                                className="flex-1 px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 disabled:opacity-50"
-                            >
-                                {sendFlow.sendState === 'sending' ? 'Sending...' : 'Send email'}
-                            </button>
+                                    <h2
+                                        id="send-confirm-title"
+                                        className="text-lg font-semibold text-[#263B32]"
+                                    >
+                                        Send this email?
+                                    </h2>
+
+                                    <p className="mt-1 text-sm text-[#263B32]-soft">
+                                        Review the details before sending.
+                                    </p>
+                                </div>
+
+                                {sendFlow.sendState === 'confirming' && (
+                                    <button
+                                        type="button"
+                                        onClick={sendFlow.closeModal}
+                                        aria-label="Close confirmation"
+                                        className="flex size-8 items-center justify-center rounded-control text-[#858B80] transition-colors hover:bg-white-muted hover:text-[#263B32]"
+                                    >
+                                        <X size={17} aria-hidden="true" />
+                                    </button>
+                                )}
+                            </div>
+
+                            {draft.to_addr && (
+                                <div className="mb-3 rounded-control bg-white-muted p-3">
+                                    <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-[#858B80]">
+                                        Recipient
+                                    </p>
+                                    <p className="break-all text-sm text-[#263B32]">
+                                        {draft.to_addr}
+                                    </p>
+                                </div>
+                            )}
+
+                            <div className="mb-3 rounded-control bg-white-muted p-3">
+                                <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-[#858B80]">
+                                    Subject
+                                </p>
+                                <p className="break-words text-sm font-medium text-[#263B32]">
+                                    {subject || '(No subject)'}
+                                </p>
+                            </div>
+
+                            <div className="mb-4 max-h-40 overflow-y-auto rounded-control bg-white-muted p-3">
+                                <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-[#858B80]">
+                                    Message preview
+                                </p>
+                                <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-[#263B32]">
+                                    {body}
+                                </p>
+                            </div>
+
+                            {warnings.length > 0 && (
+                                <div className="mb-5 space-y-2 rounded-control border border-terracotta/20 bg-cream p-3">
+                                    <p className="text-xs font-semibold text-terracotta">
+                                        Warnings
+                                    </p>
+
+                                    {warnings.map((warning, index) => (
+                                        <p
+                                            key={index}
+                                            className="text-xs leading-relaxed text-terracotta"
+                                        >
+                                            {warning}
+                                        </p>
+                                    ))}
+                                </div>
+                            )}
+
+                            <div className="flex flex-col-reverse gap-2 sm:flex-row">
+                                <button
+                                    type="button"
+                                    onClick={sendFlow.closeModal}
+                                    disabled={sendFlow.sendState === 'sending'}
+                                    className="flex-1 rounded-control border border-line px-4 py-2.5 text-sm font-medium text-[#263B32]-soft transition-colors hover:bg-white-muted disabled:opacity-50"
+                                >
+                                    Cancel
+                                </button>
+
+                                <button
+                                    type="button"
+                                    onClick={sendFlow.handleSend}
+                                    disabled={sendFlow.sendState === 'sending'}
+                                    className="flex-1 inline-flex items-center justify-center gap-2 rounded-control bg-forest px-4 py-2.5 text-sm font-semibold text-surface transition-colors hover:bg-forest-hover disabled:cursor-not-allowed disabled:opacity-60"
+                                >
+                                    {sendFlow.sendState === 'sending' ? (
+                                        <>
+                                            <LoaderCircle
+                                                size={16}
+                                                className="animate-spin"
+                                                aria-hidden="true"
+                                            />
+                                            Sending...
+                                        </>
+                                    ) : (
+                                        <>
+                                            <Send size={15} aria-hidden="true" />
+                                            Confirm send
+                                        </>
+                                    )}
+                                </button>
+                            </div>
                         </div>
                     </div>
-                </div>
-            )}
+                )}
 
             {sendFlow.sendState === 'error' && (
                 <div
-                    className="fixed inset-0 bg-black/50 flex items-center justify-center"
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-[2px]"
                     onClick={sendFlow.closeModal}
                 >
                     <div
                         ref={modalRef}
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="send-error-title"
                         tabIndex={-1}
                         onClick={(e) => e.stopPropagation()}
-                        onKeyDown={handleKeyDown}
-                        className="bg-white rounded-lg shadow-lg p-6 max-w-md w-full"
+                        onKeyDown={handleModalKeyDown}
+                        className="w-full max-w-md rounded-card border border-line bg-white p-6 shadow-xl outline-none sm:p-7"
                     >
-                        <h2 className="text-lg font-semibold mb-4">Error</h2>
-                        <p className="text-gray-600 mb-6">{sendFlow.errorMessage}</p>
+                        <div className="mb-5 flex size-10 items-center justify-center rounded-full bg-cream text-terracotta">
+                            <AlertCircle size={19} aria-hidden="true" />
+                        </div>
+
+                        <h2
+                            id="send-error-title"
+                            className="text-lg font-semibold text-[#263B32]"
+                        >
+                            Email sending needs attention
+                        </h2>
+
+                        <p className="mt-2 text-sm leading-relaxed text-[#263B32]-soft">
+                            {sendFlow.errorMessage}
+                        </p>
 
                         {sendFlow.ambiguousState?.draftStatus === 'sending' && (
-                            <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-md text-sm text-blue-800">
-                                Check your Sent folder, then mark as sent or retry.
+                            <div className="mt-4 rounded-control border border-terracotta/20 bg-cream p-3">
+                                <p className="text-sm font-medium text-terracotta">
+                                    Sending status is uncertain.
+                                </p>
+                                <p className="mt-1 text-xs leading-relaxed text-terracotta">
+                                    Check your Sent folder before retrying. If the email was sent,
+                                    mark it as sent to avoid sending a duplicate.
+                                </p>
                             </div>
                         )}
 
-                        <div className="flex gap-3">
+                        <div className="mt-6 flex flex-col gap-2 sm:flex-row">
                             {sendFlow.ambiguousState?.draftStatus === 'draft' && (
                                 <button
+                                    type="button"
                                     onClick={sendFlow.handleRetry}
-                                    className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
+                                    className="flex-1 rounded-control bg-forest px-4 py-2.5 text-sm font-semibold text-surface transition-colors hover:bg-forest-hover"
                                 >
-                                    Retry
+                                    Retry sending
                                 </button>
                             )}
 
                             {sendFlow.ambiguousState?.draftStatus === 'sending' && (
                                 <>
                                     <button
+                                        type="button"
                                         onClick={sendFlow.handleMarkSent}
-                                        className="flex-1 px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700"
+                                        className="flex-1 rounded-control bg-forest px-4 py-2.5 text-sm font-semibold text-surface transition-colors hover:bg-forest-hover"
                                     >
                                         Mark as sent
                                     </button>
+
                                     <button
+                                        type="button"
                                         onClick={sendFlow.handleRetry}
-                                        className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
+                                        className="flex-1 rounded-control border border-line px-4 py-2.5 text-sm font-medium text-[#263B32]-soft transition-colors hover:bg-white-muted"
                                     >
                                         Retry
                                     </button>
@@ -402,8 +774,9 @@ export default function DraftClient() {
 
                             {!sendFlow.ambiguousState && (
                                 <button
+                                    type="button"
                                     onClick={sendFlow.closeModal}
-                                    className="flex-1 px-4 py-2 bg-gray-200 text-gray-700 rounded-md hover:bg-gray-300"
+                                    className="flex-1 rounded-control bg-white-muted px-4 py-2.5 text-sm font-medium text-[#263B32] transition-colors hover:bg-sage"
                                 >
                                     Close
                                 </button>
@@ -414,31 +787,87 @@ export default function DraftClient() {
             )}
 
             {showDiscardConfirm && (
-                <div className="fixed inset-0 bg-black/50 flex items-center justify-center">
-                    <div className="bg-white rounded-lg shadow-lg p-6 max-w-sm">
-                        <h2 className="text-lg font-semibold mb-4">Discard draft?</h2>
-                        <p className="text-gray-600 mb-6">
-                            You can&apos;t undo this. The draft will be permanently deleted.
+                <div
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-[2px]"
+                    onClick={
+                        isDiscarding
+                            ? undefined
+                            : () => {
+                                setShowDiscardConfirm(false);
+                                setActionError(null);
+                            }
+                    }
+                >
+                    <div
+                        ref={modalRef}
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="discard-title"
+                        tabIndex={-1}
+                        onClick={(e) => e.stopPropagation()}
+                        className="w-full max-w-sm rounded-card border border-line bg-white p-6 shadow-xl outline-none"
+                    >
+                        <div className="mb-4 flex size-10 items-center justify-center rounded-full bg-cream text-terracotta">
+                            <Trash2 size={18} aria-hidden="true" />
+                        </div>
+
+                        <h2
+                            id="discard-title"
+                            className="text-lg font-semibold text-[#263B32]"
+                        >
+                            Discard this draft?
+                        </h2>
+
+                        <p className="mt-2 text-sm leading-relaxed text-[#263B32]-soft">
+                            This action cannot be undone. The draft will be permanently
+                            discarded.
                         </p>
-                        <div className="flex gap-3">
-                            <button
-                                onClick={() => setShowDiscardConfirm(false)}
-                                disabled={isDiscarding}
-                                className="flex-1 px-4 py-2 bg-gray-200 text-gray-700 rounded-md hover:bg-gray-300 disabled:opacity-50"
+
+                        {actionError && (
+                            <p
+                                role="alert"
+                                className="mt-4 text-sm leading-relaxed text-terracotta"
                             >
-                                Cancel
-                            </button>
+                                {actionError}
+                            </p>
+                        )}
+
+                        <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row">
                             <button
+                                type="button"
+                                onClick={() => {
+                                    setShowDiscardConfirm(false);
+                                    setActionError(null);
+                                }}
+                                disabled={isDiscarding}
+                                className="flex-1 rounded-control border border-line px-4 py-2.5 text-sm font-medium text-[#263B32]-soft transition-colors hover:bg-white-muted disabled:opacity-50"
+                            >
+                                Keep draft
+                            </button>
+
+                            <button
+                                type="button"
                                 onClick={handleDiscard}
                                 disabled={isDiscarding}
-                                className="flex-1 px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700 disabled:opacity-50"
+                                className="flex-1 inline-flex items-center justify-center gap-2 rounded-control bg-terracotta px-4 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
                             >
-                                {isDiscarding ? 'Discarding...' : 'Discard'}
+                                {isDiscarding ? (
+                                    <>
+                                        <LoaderCircle
+                                            size={15}
+                                            className="animate-spin"
+                                            aria-hidden="true"
+                                        />
+                                        Discarding...
+                                    </>
+                                ) : (
+                                    'Discard draft'
+                                )}
                             </button>
                         </div>
                     </div>
                 </div>
             )}
-        </div>
+        </main>
     );
 }
