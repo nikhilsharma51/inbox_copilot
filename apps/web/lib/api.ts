@@ -61,13 +61,6 @@ const apiClient = {
 
       const response = await fetch(url, options);
 
-      if (response.status === 401) {
-        if (typeof window !== 'undefined') {
-          window.location.href = '/login';
-        }
-        throw new APIError(401, 'Session expired');
-      }
-
       let responseData: unknown;
       try {
         responseData = await response.json();
