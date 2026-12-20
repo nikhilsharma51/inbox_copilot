@@ -4,6 +4,7 @@ from ai_pipeline.prompt import build_prompt
 from ai_pipeline.llm import get_llm, call_with_retry, parse_structured_response
 from ai_pipeline.config import CLASSIFY_MODEL
 from ai_pipeline.preprocess import clean_email
+from ai_pipeline.tracing import trace_classify
 
 logger = logging.getLogger(__name__)
 
@@ -22,6 +23,7 @@ def _validate_classification(parsed: Classification, category_names: list) -> bo
     return True
 
 
+@trace_classify
 def classify_thread(subject: str, sender: str, body: str, categories: list, llm=None) -> tuple:
     if llm is None:
         llm = get_llm(CLASSIFY_MODEL)
@@ -38,10 +40,14 @@ def classify_thread(subject: str, sender: str, body: str, categories: list, llm=
             
             if _validate_classification(parsed, category_names):
                 return (parsed, usage_tokens)
+            else:
+                logger.warning(f"Classification validation failed on attempt {attempt + 1}")
         
-        except Exception:
+        except Exception as e:
+            logger.error(f"Classification error on attempt {attempt + 1}: {str(e)}")
             if attempt == 0:
                 continue
             break
     
+    logger.warning("Classification failed after all attempts, returning fallback")
     return (Classification(category="Needs Review", summary="", needs_reply=False, priority=3, confidence=0.0), 0)

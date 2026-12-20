@@ -1,5 +1,6 @@
 import re
 import secrets
+from pathlib import Path
 from ai_pipeline.config import PROMPT_VERSION
 
 
@@ -11,7 +12,7 @@ def _generate_tag_and_strip_lookalikes(text: str) -> tuple:
 
 
 def build_prompt(subject: str, sender: str, body: str, categories: list) -> str:
-    template_path = f"prompts/classify_{PROMPT_VERSION}.md"
+    template_path = Path(__file__).parent.parent / "prompts" / f"classify_{PROMPT_VERSION}.md"
     
     with open(template_path, 'r', encoding='utf-8') as f:
         template = f.read()
@@ -30,7 +31,7 @@ def build_prompt(subject: str, sender: str, body: str, categories: list) -> str:
 
 
 def build_draft_prompt(instruction: str, thread_messages: list) -> str:
-    template_path = f"prompts/draft_{PROMPT_VERSION}.md"
+    template_path = Path(__file__).parent.parent / "prompts" / f"draft_{PROMPT_VERSION}.md"
     
     with open(template_path, 'r', encoding='utf-8') as f:
         template = f.read()

@@ -2,13 +2,13 @@
 import base64
 from typing import Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator,SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
     database_url: str
-    groq_api_key: str
+    groq_api_key: SecretStr
 
     google_client_id: str
     google_client_secret: str

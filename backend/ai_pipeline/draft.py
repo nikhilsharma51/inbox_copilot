@@ -6,6 +6,7 @@ from ai_pipeline.prompt import build_draft_prompt
 from ai_pipeline.llm import get_llm, call_with_retry
 from ai_pipeline.config import DRAFT_MODEL
 from ai_pipeline.preprocess import clean_email
+from ai_pipeline.tracing import trace_draft
 
 _URL_PATTERN = re.compile(r'https?://[^\s]+')
 _URL_DOMAIN_PATTERN = re.compile(r'https?://([^\s/]+)')
@@ -76,6 +77,7 @@ def recipient_warning(thread) -> str or None:
     return None
 
 
+@trace_draft
 def write_draft(thread, instruction, style, user_name, llm=None) -> DraftOut:
     if llm is None:
         llm = get_llm(DRAFT_MODEL)

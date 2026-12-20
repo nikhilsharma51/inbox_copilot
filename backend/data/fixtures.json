@@ -480,6 +480,23 @@
           "list_unsubscribe": ""
         }
       ]
-    }
+    },
+    {
+    "thread_id": "thread_11",
+    "subject": "Internship Interview Availability",
+    "messages": [
+      {
+        "sender": "recruiter@techcompany.test",
+        "to": "candidate@example.test",
+        "cc": "",
+        "date": "2024-01-22T09:30:00+00:00",
+        "message_id": "<msg30@techcompany.test>",
+        "body": "Hello,\n\nThank you for applying for the Software Engineering Internship position at TechCompany. We would like to schedule a technical interview with you next week.\n\nCould you please share your availability for Tuesday or Wednesday? The interview will take approximately 45 minutes and will be conducted online.\n\nLooking forward to hearing from you.\n\nBest regards,\nRecruitment Team",
+        "is_from_me": false,
+        "reply_to": "",
+        "list_unsubscribe": ""
+      }
+    ]
+  }
   ]
 }

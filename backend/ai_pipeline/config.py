@@ -1,6 +1,5 @@
-CLASSIFY_MODEL = "llama-3.1-8b-instant"
-# DRAFT_MODEL = "llama-3.3-70b-versatile"
-DRAFT_MODEL = "openai/gpt-oss-120b"
+CLASSIFY_MODEL = "gemma2-9b-it"
+DRAFT_MODEL = "gemma2-9b-it"
 PROMPT_VERSION = "v1"
 MAX_BODY_CHARS = 1500
 CLASSIFY_SLEEP_MIN = 3
