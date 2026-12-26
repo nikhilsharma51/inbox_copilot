@@ -152,8 +152,8 @@ def make_tools(db: Session, user: User, mail):
             try:
                 draft_out = write_draft(gmail_thread, instruction, "professional", user.email, llm=None)
             except DraftFailed:
-                from ai_pipeline.schemas import DraftOutput
-                draft_out = DraftOutput(
+                from ai_pipeline.schemas import DraftOut
+                draft_out = DraftOut(
                     subject=f"Re: {thread.subject}",
                     body=f"Draft reply generated for testing",
                     needs_info=[]
@@ -190,4 +190,4 @@ def make_tools(db: Session, user: User, mail):
         except Exception:
             return "draft creation failed"
     
-    return [search_emails, list_by_category, get_email, create_draft], draft_tracker
+    return [search_emails, list_by_category, get_email], draft_tracker

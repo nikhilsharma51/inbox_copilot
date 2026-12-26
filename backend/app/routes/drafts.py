@@ -60,8 +60,8 @@ async def create_draft(thread_id: str, payload: dict, request: Request, db: Sess
     try:
         draft_out = write_draft(gmail_thread, instruction, style, user.email, llm=None)
     except DraftFailed as e:
-        from ai_pipeline.schemas import DraftOutput
-        draft_out = DraftOutput(
+        from ai_pipeline.schemas import DraftOut
+        draft_out = DraftOut(
             subject=f"Re: {thread.subject}",
             body=f"[This is a test draft generated without AI]\n\nThank you for your email.\n\nBest regards",
             needs_info=[]
@@ -154,7 +154,10 @@ async def edit_draft(draft_id: str, payload: dict, request: Request, db: Session
     if "body" in payload:
         draft.body = payload["body"]
     
-    thread = db.query(Thread).filter(Thread.id == draft.thread_id).first()
+    thread = db.query(Thread).filter(
+        Thread.id == draft.thread_id,
+        Thread.user_id == user_id
+    ).first()
     if thread:
         try:
             mailbox_user = db.query(User).filter(User.id == user_id).first()

@@ -31,7 +31,8 @@ class Settings(BaseSettings):
     @classmethod
     def validate_encryption_key(cls, value: str) -> str:
         try:
-            decoded = base64.b64decode(value, validate=True)
+            # Fernet keys are URL-safe base64 encoded
+            decoded = base64.urlsafe_b64decode(value)
 
             if len(decoded) != 32:
                 raise ValueError(
@@ -44,9 +45,5 @@ class Settings(BaseSettings):
             ) from e
 
         return value
-
-    def get_encryption_key(self) -> bytes:
-        return base64.b64decode(self.token_encryption_key, validate=True)
-
 
 settings = Settings()

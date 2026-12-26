@@ -10,7 +10,7 @@ from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 from bs4 import BeautifulSoup
 
-from app.auth import decrypt_token, TokenDecryptError
+from app.crypto import decrypt_token, TokenDecryptError
 from app.config import settings
 from app.db import User
 
@@ -278,6 +278,10 @@ class FakeGmail:
 
 
 def get_mailbox(user: User):
+    # Check if user has disconnected (even in fake mode)
+    if not user.refresh_token_enc:
+        raise ReconnectNeeded("No refresh token available")
+    
     if settings.mailbox_mode == "fake":
         return FakeGmail()
     else:

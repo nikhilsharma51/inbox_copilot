@@ -1,4 +1,5 @@
 import re
+import logging
 from email.utils import getaddresses
 
 from ai_pipeline.schemas import DraftOut
@@ -7,6 +8,8 @@ from ai_pipeline.llm import get_llm, call_with_retry
 from ai_pipeline.config import DRAFT_MODEL
 from ai_pipeline.preprocess import clean_email
 from ai_pipeline.tracing import trace_draft
+
+logger = logging.getLogger(__name__)
 
 _URL_PATTERN = re.compile(r'https?://[^\s]+')
 _URL_DOMAIN_PATTERN = re.compile(r'https?://([^\s/]+)')
@@ -104,6 +107,7 @@ def write_draft(thread, instruction, style, user_name, llm=None) -> DraftOut:
             response = call_with_retry(call_llm)
             
             if response is None:
+                logger.warning(f"Draft LLM returned None on attempt {attempt + 1}")
                 if attempt == 0:
                     continue
                 break
@@ -119,6 +123,7 @@ def write_draft(thread, instruction, style, user_name, llm=None) -> DraftOut:
                     parsed = None
             
             if parsed is None:
+                logger.warning(f"Failed to parse draft response on attempt {attempt + 1}")
                 if attempt == 0:
                     continue
                 break
@@ -130,14 +135,17 @@ def write_draft(thread, instruction, style, user_name, llm=None) -> DraftOut:
             parsed.subject = _normalize_subject(subject)
             
             result = parsed
+            logger.info(f"Draft generated successfully on attempt {attempt + 1}")
             break
         
         except Exception as e:
+            logger.error(f"Error generating draft on attempt {attempt + 1}: {str(e)}", exc_info=True)
             if attempt == 0:
                 continue
             break
     
     if result is None:
+        logger.error("Failed to generate draft after all retries")
         raise DraftFailed("Failed to generate draft after retries")
     
     return result

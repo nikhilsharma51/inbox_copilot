@@ -11,7 +11,7 @@ from fastapi import APIRouter, HTTPException, Request, Response, Depends, Cookie
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
-from app.auth import encrypt_token, decrypt_token, TokenDecryptError
+from app.crypto import encrypt_token, decrypt_token, TokenDecryptError
 from app.config import settings
 from app.db import SessionLocal, User
 
@@ -126,8 +126,6 @@ async def callback(code: str, state: str, request: Request, db: Session = Depend
     else:
         user_info = await _get_user_info(access_token)
         if "error" in user_info or "code" in user_info:
-            print(f"DEBUG - Token response: {token_response}")
-            print(f"DEBUG - User info error: {user_info}")
             raise HTTPException(status_code=400, detail=f"Failed to get user info. Token may be invalid.")
     
     granted_scopes = token_response.get("scope", "").split()

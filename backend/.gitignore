@@ -1,5 +1,7 @@
 .env
+credentials.json
 *.db
+*.log
 token*.json
 client_secret*.json
 data/private/

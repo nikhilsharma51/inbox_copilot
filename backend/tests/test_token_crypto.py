@@ -2,7 +2,7 @@ import pytest
 from cryptography.fernet import Fernet
 from unittest.mock import patch
 
-from app.auth import encrypt_token, decrypt_token, TokenDecryptError
+from app.crypto import encrypt_token, decrypt_token, TokenDecryptError
 from app.db import SessionLocal, User, Base, engine
 import uuid
 

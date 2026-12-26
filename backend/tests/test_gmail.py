@@ -7,7 +7,7 @@ import pytest
 
 from app.gmail import GmailClient, get_valid_access_token, ReconnectNeeded
 from app.db import User
-from app.auth import encrypt_token
+from app.crypto import encrypt_token
 
 
 @pytest.fixture
@@ -310,7 +310,7 @@ class TestGetValidAccessToken:
             get_valid_access_token(user)
 
     def test_get_valid_access_token_decrypt_error(self):
-        from app.auth import TokenDecryptError
+        from app.crypto import TokenDecryptError
         
         with patch("app.gmail.decrypt_token") as mock_decrypt:
             mock_decrypt.side_effect = TokenDecryptError("Decrypt error")

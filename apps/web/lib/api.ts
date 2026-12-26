@@ -1,3 +1,4 @@
+import axios, { AxiosRequestConfig } from 'axios';
 import {
   User,
   Thread,
@@ -33,52 +34,47 @@ export function friendlyMessage(error: unknown): string {
   }
 }
 
+const http = axios.create({
+  baseURL: API_URL,
+  withCredentials: true,
+  headers: {
+    'Content-Type': 'application/json',
+  },
+});
+
+
+http.interceptors.request.use((config) => {
+  if (config.method && config.method.toUpperCase() !== 'GET') {
+    config.headers.set('X-Requested-With', 'fetch');
+  }
+  return config;
+});
+
 const apiClient = {
   async request<T>(
     method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
     path: string,
     data?: unknown,
-    headers?: HeadersInit
+    headers?: AxiosRequestConfig['headers']
   ): Promise<T> {
     try {
-      const url = `${API_URL}${path}`;
-      const options: RequestInit = {
+      const response = await http.request<T>({
         method,
-        credentials: 'include',
-        headers: {
-          'Content-Type': 'application/json',
-          ...headers,
-        },
-      };
-
-      if (method !== 'GET') {
-        (options.headers as Record<string, string>)['X-Requested-With'] = 'fetch';
-      }
-
-      if (data) {
-        options.body = JSON.stringify(data);
-      }
-
-      const response = await fetch(url, options);
-
-      let responseData: unknown;
-      try {
-        responseData = await response.json();
-      } catch {
-        responseData = null;
-      }
-
-      if (!response.ok) {
-        const message =
-          (responseData as { detail?: string })?.detail ||
-          `HTTP ${response.status}`;
-        throw new APIError(response.status, message);
-      }
-
-      return responseData as T;
+        url: path,
+        data,
+        headers,
+      });
+      return response.data;
     } catch (error) {
-      if (error instanceof APIError) {
-        throw error;
+      if (axios.isAxiosError(error)) {
+        if (error.response) {
+          const message =
+            (error.response.data as { detail?: string } | null)?.detail ||
+            `HTTP ${error.response.status}`;
+          throw new APIError(error.response.status, message);
+        }
+
+        throw new APIError(500, error.message || 'Unknown error');
       }
       throw new APIError(
         500,
@@ -134,7 +130,10 @@ export const api = {
   sync: async () => apiClient.post<SyncResult>('/api/sync'),
 
   classify: async (retryFailed?: boolean) =>
-    apiClient.post<{ status: string }>('/api/classify', retryFailed ? { retry_failed: true } : undefined),
+    apiClient.post<{ status: string }>(
+      '/api/classify',
+      retryFailed ? { retry_failed: true } : undefined
+    ),
 
   status: async () => apiClient.get<ClassifyStatus>('/api/status'),
 

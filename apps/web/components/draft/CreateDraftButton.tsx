@@ -21,6 +21,7 @@ export function CreateDraftButton({ threadId }: { threadId: string }) {
     try {
       const draft = await api.drafts.create(threadId, 'Please draft a reply');
       router.push(`/dashboard/draft/${draft.id}`);
+
     } catch (err) {
       console.error('Failed to create draft:', err);
       setError(
@@ -28,6 +29,7 @@ export function CreateDraftButton({ threadId }: { threadId: string }) {
       );
       setCreating(false);
     }
+    setCreating(false);
   };
 
   return (
