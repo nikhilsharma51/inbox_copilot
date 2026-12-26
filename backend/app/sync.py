@@ -1,65 +1,104 @@
-import logging
+"""
+Sync endpoint - fetch new and updated threads from Gmail.
+Writes only fetch-related columns, never clears classify or draft fields.
+"""
+from datetime import datetime, timedelta, timezone
+
 from sqlalchemy.orm import Session
-from sqlalchemy.exc import IntegrityError
 
-from app.db import User, Thread
-
-logger = logging.getLogger(__name__)
+from app.db import Thread, User, engine
+from app.gmail import get_mailbox
 
 
-def sync_threads(db: Session, user: User, mail):
-    inserted = 0
-    updated = 0
-    skipped = 0
-    batch_count = 0
+def sync_threads(user: User, db: Session) -> dict:
+    """
+    Fetch recent threads from Gmail and sync to database.
     
-    threads_list = mail.list_threads()
-    logger.info(f"Syncing {len(threads_list)} threads for user {user.id}")
+    Returns:
+        {found, new, changed, unchanged, capped}
+    """
+    start = datetime.now(timezone.utc)
     
-    for thread_data in threads_list:
-        gmail_thread_id = thread_data["thread_id"]
-        
-        try:
-            existing = db.query(Thread).filter(
-                Thread.user_id == user.id,
-                Thread.gmail_thread_id == gmail_thread_id
-            ).first()
+    # Determine fetch window: at most 72 hours back, but respect last_fetch_at
+    if user.last_fetch_at:
+        # Ensure last_fetch_at is timezone-aware
+        last_fetch = user.last_fetch_at
+        if last_fetch.tzinfo is None:
+            last_fetch = last_fetch.replace(tzinfo=timezone.utc)
+        since = max(last_fetch, start - timedelta(hours=72))
+    else:
+        since = start - timedelta(hours=24)
+    
+    # Fetch from Gmail
+    mailbox = get_mailbox(user)
+    gmail_threads = mailbox.list_threads(since=since, limit=100)
+    found = len(gmail_threads)
+    
+    # Build a map of gmail_thread_id -> gmail data
+    gmail_map = {t["thread_id"]: t for t in gmail_threads}
+    gmail_ids = set(gmail_map.keys())
+    
+    # Load existing rows from database (one query)
+    existing = {}
+    for row in db.query(Thread).filter(
+        Thread.user_id == user.id,
+        Thread.gmail_thread_id.in_(gmail_ids)
+    ).all():
+        existing[row.gmail_thread_id] = row
+    
+    new = 0
+    changed = 0
+    unchanged = 0
+    capped = 0
+    
+    # Insert or update each thread
+    for gmail_id, gmail_data in gmail_map.items():
+        if gmail_id in existing:
+            # Update existing thread
+            thread = existing[gmail_id]
             
-            if not existing:
-                new_thread = Thread(
-                    user_id=user.id,
-                    gmail_thread_id=gmail_thread_id,
-                    subject=thread_data["subject"],
-                    sender=thread_data["sender"],
-                    summary=thread_data["snippet"],
-                    status="new",
-                )
-                db.add(new_thread)
-                inserted += 1
-            elif existing.summary != thread_data["snippet"] or existing.subject != thread_data["subject"]:
-                existing.subject = thread_data["subject"]
-                existing.sender = thread_data["sender"]
-                existing.summary = thread_data["snippet"]
-                existing.status = "new"
-                updated += 1
+            # Check if fetch data changed
+            old_last_message_id = thread.last_message_id
+            
+            thread.subject = gmail_data["subject"]
+            thread.sender = gmail_data["sender"]
+            thread.snippet = gmail_data["snippet"]
+            thread.last_message_id = gmail_data["last_message_id"]
+            thread.last_message_at = gmail_data["last_message_at"]
+            thread.from_me = gmail_data["from_me"]
+            
+            # If last_message_id changed, reset tries (new message in thread)
+            if old_last_message_id != gmail_data["last_message_id"]:
+                thread.tries = 0
+                changed += 1
             else:
-                skipped += 1
-            
-            batch_count += 1
-            if batch_count % 25 == 0:
-                db.commit()
-        
-        except IntegrityError:
-            db.rollback()
-            skipped += 1
-            continue
+                unchanged += 1
+        else:
+            # Insert new thread
+            thread = Thread(
+                user_id=user.id,
+                gmail_thread_id=gmail_id,
+                subject=gmail_data["subject"],
+                sender=gmail_data["sender"],
+                snippet=gmail_data["snippet"],
+                last_message_id=gmail_data["last_message_id"],
+                last_message_at=gmail_data["last_message_at"],
+                from_me=gmail_data["from_me"],
+            )
+            db.add(thread)
+            new += 1
     
+    # Commit all changes
     db.commit()
     
-    logger.info(f"Sync complete: {inserted} inserted, {updated} updated, {skipped} skipped")
+    # Update last_fetch_at only on success
+    user.last_fetch_at = start
+    db.commit()
     
     return {
-        "inserted": inserted,
-        "updated": updated,
-        "skipped": skipped,
+        "found": found,
+        "new": new,
+        "changed": changed,
+        "unchanged": unchanged,
+        "capped": 0 if found < 100 else 1,  # 1 if hit limit, 0 otherwise
     }

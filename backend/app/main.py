@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.config import settings
 from app.db import engine, Base
 from app.routes.auth import router as auth_router
+from app.routes.sync import router as sync_router
 
 
 @asynccontextmanager
@@ -32,7 +33,9 @@ def create_app() -> FastAPI:
     )
 
     # Phase 2: Only auth router and /healthz
+    # Phase 3: Add sync router
     app.include_router(auth_router)
+    app.include_router(sync_router)
 
     @app.get("/healthz", response_class=PlainTextResponse)
     async def healthz():

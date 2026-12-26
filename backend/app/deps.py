@@ -1,7 +1,43 @@
+import threading
+
 from fastapi import HTTPException, Request, Depends
 from sqlalchemy.orm import Session
 
 from app.db import SessionLocal, User
+
+
+# User locks for fetch, classify, draft - one per user
+_user_locks: dict[str, threading.Lock] = {}
+_locks_mutex = threading.Lock()
+
+
+def get_user_lock(user_id: str) -> threading.Lock:
+    """Get or create a lock for a user."""
+    with _locks_mutex:
+        if user_id not in _user_locks:
+            _user_locks[user_id] = threading.Lock()
+        return _user_locks[user_id]
+
+
+def acquire_user_lock(user_id: str, timeout: float = 0) -> bool:
+    """
+    Try to acquire user lock without blocking.
+    
+    Args:
+        user_id: User ID
+        timeout: Timeout in seconds (0 = non-blocking)
+        
+    Returns:
+        True if acquired, False if busy
+    """
+    lock = get_user_lock(user_id)
+    return lock.acquire(blocking=False)
+
+
+def release_user_lock(user_id: str):
+    """Release user lock."""
+    lock = get_user_lock(user_id)
+    lock.release()
 
 
 def get_session():
