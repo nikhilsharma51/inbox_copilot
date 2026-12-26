@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import Column, String, DateTime, ForeignKey, UniqueConstraint, Text, create_engine
+from sqlalchemy import Column, String, DateTime, ForeignKey, UniqueConstraint, Text, create_engine, JSON, Integer, Boolean, Date
 from sqlalchemy.orm import declarative_base, sessionmaker
 
 from app.config import settings
@@ -44,37 +44,47 @@ class User(Base):
     google_sub = Column(String, unique=True, nullable=False)
     email = Column(String, unique=True, nullable=False)
     refresh_token_enc = Column(Text, nullable=True)
+    last_fetch_at = Column(DateTime(timezone=True), nullable=True)
+    signature = Column(Text, default="", nullable=False)
     created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
 
-
-class Category(Base):
-    __tablename__ = "categories"
-
-    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
-    user_id = Column(String, ForeignKey("users.id"), nullable=False)
-    name = Column(String, nullable=False)
-    description = Column(Text, nullable=True)
-    created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
-
-    __table_args__ = (
-        UniqueConstraint("user_id", "name", name="uq_category_user_name"),
-    )
 
 
 class Thread(Base):
     __tablename__ = "threads"
 
+    # Identity group
     id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
-    user_id = Column(String, ForeignKey("users.id"), nullable=False)
+    user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     gmail_thread_id = Column(String, nullable=False)
-    subject = Column(String, nullable=False)
-    sender = Column(String, nullable=False)
-    summary = Column(Text, nullable=True)
-    needs_reply = Column(String, default="unknown")
-    priority = Column(String, default="normal")
-    confidence = Column(String, default="0.0")
-    tokens = Column(String, default="0")
-    status = Column(String, default="new")
+
+    # Written by fetch
+    subject = Column(String, nullable=True)
+    sender = Column(String, nullable=True)
+    snippet = Column(String, nullable=True)
+    last_message_id = Column(String, nullable=True)
+    last_message_at = Column(DateTime(timezone=True), nullable=True)
+    from_me = Column(Boolean, default=False)
+    skip_ai = Column(Boolean, default=False)
+    no_reply = Column(Boolean, default=False)
+
+    # Written by classify
+    classified_message_id = Column(String, nullable=True)
+    tries = Column(Integer, default=0)
+    category = Column(String, nullable=True)
+    tags = Column(JSON, default=list)
+    summary = Column(String, nullable=True)
+    needs_reply = Column(Boolean, nullable=True)
+    priority = Column(Integer, nullable=True)
+    deadline = Column(Date, nullable=True)
+
+    # Drafts group
+    draft_body = Column(Text, nullable=True)
+    draft_status = Column(String, nullable=True)  # 'draft', 'discarded', 'saved'
+    draft_message_id = Column(String, nullable=True)
+    draft_edited = Column(Boolean, default=False)
+    gmail_draft_id = Column(String, nullable=True)
+
     created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
     updated_at = Column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
 

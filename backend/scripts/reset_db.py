@@ -1,39 +1,28 @@
-import sys
-import uuid
+#!/usr/bin/env python
+"""
+Reset database script - run once by the user to clear and initialize tables.
+Keeps user data, deletes threads and drafts.
+"""
+from sqlalchemy import text
 
-from app.db import engine, SessionLocal, Base, User, Category
+from app.db import Base, engine
 
 
-def reset_db(user_email: str):
-    Base.metadata.drop_all(engine)
+def reset_db():
+    """Drop existing tables and create fresh schema."""
+    with engine.begin() as conn:
+        # Drop tables in correct order (handle cascades)
+        conn.execute(text("DROP TABLE IF EXISTS drafts CASCADE"))
+        conn.execute(text("DROP TABLE IF EXISTS threads CASCADE"))
+        
+        # Add new columns to users if they don't exist
+        conn.execute(text("ALTER TABLE IF EXISTS users ADD COLUMN IF NOT EXISTS last_fetch_at timestamptz"))
+        conn.execute(text("ALTER TABLE IF EXISTS users ADD COLUMN IF NOT EXISTS signature text NOT NULL DEFAULT ''"))
+    
+    # Recreate all tables from Base metadata
     Base.metadata.create_all(engine)
-
-    session = SessionLocal()
-
-    user = User(
-        id=str(uuid.uuid4()),
-        google_sub=f"sub_{user_email}",
-        email=user_email,
-    )
-    session.add(user)
-    session.commit()
-
-    default_categories = [
-        Category(user_id=user.id, name="Follow-up", description="Needs a reply"),
-        Category(user_id=user.id, name="FYI", description="For information only"),
-        Category(user_id=user.id, name="Action", description="Requires action"),
-    ]
-    session.add_all(default_categories)
-    session.commit()
-
-    session.close()
-    print(f"Database reset. Created user: {user_email}")
+    print("Database reset complete. Tables created.")
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 2:
-        print("Usage: python scripts/reset_db.py <user_email>")
-        sys.exit(1)
-
-    user_email = sys.argv[1]
-    reset_db(user_email)
+    reset_db()

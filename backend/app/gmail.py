@@ -25,10 +25,27 @@ class GmailClient:
     def __init__(self, access_token: str):
         self.access_token = access_token
 
-    def list_threads(self, query: str = "newer_than:30d", max_results: int = 100):
+    def list_threads(self, since=None, limit: int = 100):
+        """
+        List recent threads.
+        
+        Args:
+            since: datetime or None (fetch all recent)
+            limit: max threads to return
+            
+        Returns:
+            List of dicts: thread_id, subject, sender, snippet, last_message_id, 
+                          last_message_at, from_me, labels, headers
+        """
         service = build("gmail", "v1", credentials=Credentials(token=self.access_token), cache_discovery=False)
         
-        results = service.users().threads().list(userId="me", q=query, maxResults=min(max_results, 100)).execute()
+        # Build query: if since provided, use it; otherwise use default recent
+        if since:
+            query = f"after:{int(since.timestamp())}"
+        else:
+            query = "newer_than:30d"
+        
+        results = service.users().threads().list(userId="me", q=query, maxResults=min(limit, 100)).execute()
         threads_data = results.get("threads", [])
         
         logger.info(f"Found {len(threads_data)} threads")
@@ -37,19 +54,30 @@ class GmailClient:
         for thread in threads_data:
             thread_id = thread["id"]
             snippet = thread.get("snippet", "")
+            labels = thread.get("labels", [])
             
             metadata_result = service.users().threads().get(
                 userId="me",
                 id=thread_id,
                 format="metadata",
-                metadataHeaders=["Subject", "From", "To", "Date", "Message-ID"]
+                metadataHeaders=["Subject", "From", "To", "Date", "Message-ID", "References", "Reply-To"]
             ).execute()
             
-            headers = self._extract_headers(metadata_result.get("messages", [{}])[0])
+            messages = metadata_result.get("messages", [])
+            last_message = messages[-1] if messages else {}
+            headers = self._extract_headers(last_message)
+            
             subject = headers.get("subject", "")
             sender = headers.get("from", "")
             date_str = headers.get("date", "")
             last_message_id = headers.get("message-id", "")
+            
+            # Parse date to datetime
+            try:
+                from email.utils import parsedate_to_datetime
+                last_message_at = parsedate_to_datetime(date_str)
+            except:
+                last_message_at = datetime.now(timezone.utc)
             
             snippet_unescaped = html.unescape(snippet)
             
@@ -58,13 +86,23 @@ class GmailClient:
                 "subject": subject,
                 "sender": sender,
                 "snippet": snippet_unescaped,
-                "date": date_str,
                 "last_message_id": last_message_id,
+                "last_message_at": last_message_at,
+                "from_me": False,  # Will be set by caller if needed
+                "labels": labels,
+                "headers": headers,
             })
         
         return output
 
     def get_thread(self, thread_id: str, user_email: str = None):
+        """
+        Get full thread with all messages.
+        
+        Returns:
+            Dict with subject and messages list. Each message has:
+            id, message_id, references, sender, reply_to, to, date, body, from_me
+        """
         service = build("gmail", "v1", credentials=Credentials(token=self.access_token), cache_discovery=False)
         
         result = service.users().threads().get(userId="me", id=thread_id, format="full").execute()
@@ -81,10 +119,9 @@ class GmailClient:
             
             sender = headers.get("from", "")
             to = headers.get("to", "")
-            cc = headers.get("cc", "")
             message_id = headers.get("message-id", "")
             reply_to = headers.get("reply-to", "")
-            list_unsubscribe = headers.get("list-unsubscribe", "")
+            references = headers.get("references", "")
             
             body_text = self._extract_body(message.get("payload", {}))
             
@@ -93,15 +130,15 @@ class GmailClient:
                 is_from_me = user_email.lower() in sender.lower()
             
             messages.append({
-                "sender": sender,
-                "to": to,
-                "cc": cc,
-                "date": date,
+                "id": message.get("id", ""),
                 "message_id": message_id,
-                "body": body_text,
-                "is_from_me": is_from_me,
+                "references": references,
+                "sender": sender,
                 "reply_to": reply_to,
-                "list_unsubscribe": list_unsubscribe,
+                "to": to,
+                "date": date,
+                "body": body_text,
+                "from_me": is_from_me,
             })
         
         logger.info(f"Retrieved thread {thread_id} with {len(messages)} messages")
@@ -111,7 +148,13 @@ class GmailClient:
             "messages": messages,
         }
 
-    def send_reply(self, thread_id: str, to: str, subject: str, body: str, in_reply_to: str = None, references: str = None):
+    def save_draft(self, thread_id: str, to: str, subject: str, body: str, in_reply_to: str = None, references: str = None):
+        """
+        Save a draft message (do not send).
+        
+        Returns:
+            draft_id from Gmail API
+        """
         service = build("gmail", "v1", credentials=Credentials(token=self.access_token), cache_discovery=False)
         
         message_text = f"Subject: {subject}\r\n"
@@ -124,14 +167,16 @@ class GmailClient:
         message_bytes = message_text.encode("utf-8")
         message_b64 = base64.urlsafe_b64encode(message_bytes).decode("utf-8").rstrip("=")
         
-        send_message = {
+        draft_body = {
             "raw": message_b64,
             "threadId": thread_id,
         }
         
-        service.users().messages().send(userId="me", body=send_message).execute()
+        result = service.users().drafts().create(userId="me", body={"message": draft_body}).execute()
+        draft_id = result.get("id", "")
         
-        logger.info(f"Sent reply in thread {thread_id}")
+        logger.info(f"Saved draft {draft_id} in thread {thread_id}")
+        return draft_id
 
     def _extract_headers(self, message: dict) -> dict:
         headers_list = message.get("payload", {}).get("headers", [])
@@ -211,28 +256,51 @@ class FakeGmail:
         self.sent = []
         self.thread_map = {t["thread_id"]: t for t in self.data["threads"]}
 
-    def list_threads(self, query: str = "newer_than:30d", max_results: int = 100):
-        threads = self.data["threads"][:max_results]
+    def list_threads(self, since=None, limit: int = 100):
+        """
+        List recent threads with optional since filter.
+        
+        Returns:
+            List of dicts: thread_id, subject, sender, snippet, last_message_id, 
+                          last_message_at, from_me, labels, headers
+        """
+        threads = self.data["threads"][:limit]
         
         output = []
         for thread in threads:
-            first_message = thread["messages"][0]
-            snippet = first_message["body"][:100]
+            last_message = thread["messages"][-1]
+            snippet = last_message["body"][:100]
             snippet_unescaped = html.unescape(snippet)
+            
+            # Parse date
+            try:
+                last_message_at = datetime.fromisoformat(last_message["date"])
+            except:
+                last_message_at = datetime.now(timezone.utc)
             
             output.append({
                 "thread_id": thread["thread_id"],
                 "subject": thread["subject"],
-                "sender": first_message["sender"],
+                "sender": last_message["sender"],
                 "snippet": snippet_unescaped,
-                "date": first_message["date"],
-                "last_message_id": thread["messages"][-1]["message_id"],
+                "last_message_id": last_message["message_id"],
+                "last_message_at": last_message_at,
+                "from_me": False,
+                "labels": [],
+                "headers": {},
             })
         
         logger.info(f"Found {len(threads)} threads")
         return output
 
     def get_thread(self, thread_id: str, user_email: str = None):
+        """
+        Get full thread with all messages.
+        
+        Returns:
+            Dict with subject and messages list. Each message has:
+            id, message_id, references, sender, reply_to, to, date, body, from_me
+        """
         thread = self.thread_map.get(thread_id)
         if not thread:
             return {"subject": "", "messages": []}
@@ -246,15 +314,15 @@ class FakeGmail:
             date_obj = datetime.fromisoformat(msg["date"])
             
             messages.append({
-                "sender": msg["sender"],
-                "to": msg["to"],
-                "cc": msg["cc"],
-                "date": date_obj,
+                "id": msg.get("id", msg.get("message_id", "")),
                 "message_id": msg["message_id"],
-                "body": msg["body"],
-                "is_from_me": is_from_me,
+                "references": msg.get("references", ""),
+                "sender": msg["sender"],
                 "reply_to": msg.get("reply_to", ""),
-                "list_unsubscribe": msg.get("list_unsubscribe", ""),
+                "to": msg["to"],
+                "date": date_obj,
+                "body": msg["body"],
+                "from_me": is_from_me,
             })
         
         logger.info(f"Retrieved thread {thread_id} with {len(messages)} messages")
@@ -264,8 +332,16 @@ class FakeGmail:
             "messages": messages,
         }
 
-    def send_reply(self, thread_id: str, to: str, subject: str, body: str, in_reply_to: str = None, references: str = None):
+    def save_draft(self, thread_id: str, to: str, subject: str, body: str, in_reply_to: str = None, references: str = None):
+        """
+        Save a draft message (do not send).
+        
+        Returns:
+            draft_id (fake)
+        """
+        draft_id = f"draft_{len(self.sent)}"
         self.sent.append({
+            "draft_id": draft_id,
             "thread_id": thread_id,
             "to": to,
             "subject": subject,
@@ -274,7 +350,8 @@ class FakeGmail:
             "references": references,
         })
         
-        logger.info(f"Sent reply in thread {thread_id}")
+        logger.info(f"Saved draft {draft_id} in thread {thread_id}")
+        return draft_id
 
 
 def get_mailbox(user: User):

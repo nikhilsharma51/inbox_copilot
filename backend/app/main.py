@@ -7,12 +7,6 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.config import settings
 from app.db import engine, Base
 from app.routes.auth import router as auth_router
-from app.routes.sync import router as sync_router
-from app.routes.classify import router as classify_router
-from app.routes.drafts import router as drafts_router
-from app.routes.threads import router as threads_router
-from app.routes.categories import router as categories_router
-from app.routes.chat import router as chat_router
 
 
 @asynccontextmanager
@@ -37,13 +31,8 @@ def create_app() -> FastAPI:
         allow_headers=["*"]
     )
 
+    # Phase 2: Only auth router and /healthz
     app.include_router(auth_router)
-    app.include_router(sync_router)
-    app.include_router(classify_router)
-    app.include_router(drafts_router)
-    app.include_router(threads_router)
-    app.include_router(categories_router)
-    app.include_router(chat_router)
 
     @app.get("/healthz", response_class=PlainTextResponse)
     async def healthz():
