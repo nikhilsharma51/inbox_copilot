@@ -1,16 +1,28 @@
-from pydantic import BaseModel, Field
+"""
+Pydantic schemas for AI pipeline structured outputs.
+"""
+from typing import Literal
+from pydantic import BaseModel, ConfigDict
 
 
-class Classification(BaseModel):
-    category: str
-    summary: str = Field(max_length=160)
+class Triage(BaseModel):
+    """
+    Classification output for email triage.
+    """
+    model_config = ConfigDict(extra="forbid")
+    
+    category: Literal["Internship", "Placement", "Newsletter", "Hackathon", "Other"]
+    tags: list[Literal["deadline", "invoice", "meeting", "interview", "receipt"]]
+    summary: str
     needs_reply: bool
-    priority: int
-    confidence: float
-    suspected_injection: bool = False
+    priority: Literal[1, 2, 3, 4]
+    deadline: str | None
 
 
-class DraftOut(BaseModel):
-    subject: str
+class DraftSchema(BaseModel):
+    """
+    Draft generation output for email replies.
+    """
+    model_config = ConfigDict(extra="forbid")
+    
     body: str
-    needs_info: list[str] = Field(default_factory=list)

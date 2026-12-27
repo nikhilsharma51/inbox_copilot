@@ -1,53 +1,101 @@
+"""
+Classification logic - run email through LLM for triage.
+"""
 import logging
-from ai_pipeline.schemas import Classification
-from ai_pipeline.prompt import build_prompt
-from ai_pipeline.llm import get_llm, call_with_retry, parse_structured_response
+from datetime import date
+
+from langchain_groq import ChatGroq
+
+from app.db import Thread, User
+from app.config import settings
 from ai_pipeline.config import CLASSIFY_MODEL
-from ai_pipeline.preprocess import clean_email
-from ai_pipeline.tracing import trace_classify
+from ai_pipeline.schemas import Triage
+from ai_pipeline.preprocess import extract_message_text
+from app.gmail import get_mailbox
 
 logger = logging.getLogger(__name__)
 
 
-def _validate_classification(parsed: Classification, category_names: list) -> bool:
-    if parsed is None:
-        return False
-    if parsed.category not in category_names:
-        return False
-    if not isinstance(parsed.priority, int) or not (1 <= parsed.priority <= 4):
-        return False
-    if not isinstance(parsed.confidence, (int, float)) or not (0 <= parsed.confidence <= 1):
-        return False
-    if len(parsed.summary) > 160:
-        parsed.summary = parsed.summary[:160]
-    return True
-
-
-@trace_classify
-def classify_thread(subject: str, sender: str, body: str, categories: list, llm=None) -> tuple:
-    if llm is None:
-        llm = get_llm(CLASSIFY_MODEL)
+def classify_thread(thread: Thread, user: User, db) -> Triage | None:
+    """
+    Classify a single thread using LLM.
     
-    body_clean = clean_email(body)
-    prompt_text = build_prompt(subject, sender, body_clean, categories)
-    category_names = [name for name, _ in categories]
-    structured_llm = llm.with_structured_output(Classification, include_raw=True)
-    
-    for attempt in range(2):
-        try:
-            response = call_with_retry(lambda: structured_llm.invoke(prompt_text))
-            parsed, usage_tokens = parse_structured_response(response, Classification)
-            
-            if _validate_classification(parsed, category_names):
-                return (parsed, usage_tokens)
-            else:
-                logger.warning(f"Classification validation failed on attempt {attempt + 1}")
+    Args:
+        thread: Thread to classify
+        user: User who owns the thread
+        db: Database session
         
-        except Exception as e:
-            logger.error(f"Classification error on attempt {attempt + 1}: {str(e)}")
-            if attempt == 0:
-                continue
-            break
+    Returns:
+        Triage object if successful, None on error
+    """
+    try:
+        # Fetch full thread content from Gmail
+        mailbox = get_mailbox(user)
+        full_thread = mailbox.get_thread(thread.gmail_thread_id, user_email=user.email)
+        
+        if not full_thread.get("messages"):
+            logger.warning(f"Thread {thread.id} has no messages")
+            return None
+        
+        # Extract and prepare text
+        email_text = extract_message_text(full_thread["messages"], user_email=user.email)
+        
+        # Create LLM classifier
+        llm = ChatGroq(
+            model=CLASSIFY_MODEL,
+            temperature=0,
+            reasoning_effort="low",
+            max_retries=1,
+            timeout=30,
+            api_key=settings.groq_api_key.get_secret_value()
+        )
+        classifier = llm.with_structured_output(Triage, method="json_schema", strict=True)
+        
+        # Call LLM
+        result = classifier.invoke(email_text)
+        
+        # Process result
+        triage = Triage(
+            category=result.category,
+            tags=result.tags[:3],  # Limit to 3 tags
+            summary=result.summary[:200] if result.summary else "",  # Limit to 200 chars
+            needs_reply=result.needs_reply,
+            priority=result.priority,
+            deadline=result.deadline,  # Will validate below
+        )
+        
+        # Validate deadline - only save if it parses
+        if triage.deadline:
+            try:
+                date.fromisoformat(triage.deadline)
+            except (ValueError, TypeError):
+                triage.deadline = None
+        
+        return triage
     
-    logger.warning("Classification failed after all attempts, returning fallback")
-    return (Classification(category="Needs Review", summary="", needs_reply=False, priority=3, confidence=0.0), 0)
+    except Exception as e:
+        logger.error(f"Classification error for thread {thread.id}: {type(e).__name__}")
+        raise
+
+
+def save_classification(thread: Thread, triage: Triage):
+    """
+    Save classification results to thread.
+    
+    Args:
+        thread: Thread to update
+        triage: Classification result
+    """
+    thread.category = triage.category
+    thread.tags = triage.tags
+    thread.summary = triage.summary
+    thread.needs_reply = triage.needs_reply
+    thread.priority = triage.priority
+    
+    if triage.deadline:
+        try:
+            thread.deadline = date.fromisoformat(triage.deadline)
+        except (ValueError, TypeError):
+            thread.deadline = None
+    else:
+        thread.deadline = None

@@ -1,85 +1,153 @@
+"""
+Classification pipeline - POST /api/classify endpoint.
+Runs classification on pending threads with rule-based skipping.
+"""
 import logging
-import random
-import time
-from datetime import datetime, timezone
-from sqlalchemy.orm import Session
 
-from app.db import Thread, Category
-from ai_pipeline.classify import classify_thread
-from ai_pipeline.config import CLASSIFY_SLEEP_MIN, CLASSIFY_SLEEP_MAX, DEFAULT_CATEGORIES
+from fastapi import APIRouter, HTTPException, Depends, status
+from sqlalchemy.orm import Session
+from groq import RateLimitError, APIConnectionError
+
+from app.db import Thread, User, get_session
+from app.deps import current_user
+from app.gmail import ReconnectNeeded
+from ai_pipeline.config import MAX_THREADS_PER_RUN
+from ai_pipeline.classify import classify_thread, save_classification
+from ai_pipeline.rules import should_skip_ai, is_no_reply
 
 logger = logging.getLogger(__name__)
+router = APIRouter(prefix="/api", tags=["classify"])
 
 
-def classify_new_threads(db: Session, user, mail, limit: int = 25, sleep_fn=None):
-    if sleep_fn is None:
-        sleep_fn = time.sleep
+def get_pending_threads(user_id: str, db: Session, limit: int = 100) -> list[Thread]:
+    """Get threads that need classification, newest first."""
+    return db.query(Thread).filter(
+        Thread.user_id == user_id,
+        Thread.classified_message_id.is_(None),  # Not yet classified
+    ).order_by(
+        Thread.last_message_at.desc()
+    ).limit(limit).all()
+
+
+@router.post("/classify")
+def classify(user: User = Depends(current_user), db: Session = Depends(get_session)) -> dict:
+    """
+    Run classification on pending threads.
     
-    categories = db.query(Category).filter(Category.user_id == user.id).all()
-    category_list = [(c.name, c.description) for c in categories] or DEFAULT_CATEGORIES
+    Rules:
+    1. skip_ai: set category Newsletter, summary=snippet, needs_reply=False, priority=4
+    2. from_me + already categorized: set needs_reply=False
+    3. Send rest to AI, up to MAX_THREADS_PER_RUN
+    4. Set classified_message_id = last_message_id for all handled threads
     
-    threads = db.query(Thread).filter(
-        Thread.user_id == user.id,
-        Thread.status == 'new'
-    ).order_by(Thread.created_at.desc()).limit(limit).all()
+    Returns:
+        {classified, skipped_by_rules, drafted, failed, remaining, rate_limited}
+    """
+    classified = 0
+    skipped_by_rules = 0
+    failed = 0
+    remaining = 0
+    rate_limited = False
     
-    logger.info(f"Classifying {len(threads)} threads for user {user.id}")
-    
-    classified_count = 0
-    failed_count = 0
-    
-    for thread in threads:
-        try:
-            try:
-                gmail_thread = mail.get_thread(thread.gmail_thread_id)
-            except:
-                gmail_thread = None
-            
-            if not gmail_thread or 'messages' not in gmail_thread or not gmail_thread.get('messages'):
-                thread.status = 'failed'
+    try:
+        # Get pending threads
+        pending = get_pending_threads(user.id, db, limit=MAX_THREADS_PER_RUN + 10)
+        
+        if not pending:
+            return {
+                "classified": 0,
+                "skipped_by_rules": 0,
+                "drafted": 0,
+                "failed": 0,
+                "remaining": 0,
+                "rate_limited": False,
+            }
+        
+        threads_to_process = []
+        
+        for thread in pending:
+            # Rule 1: skip_ai check
+            if should_skip_ai([], thread.__dict__.get("labels", [])):
+                thread.category = "Newsletter"
+                thread.summary = thread.snippet
+                thread.needs_reply = False
+                thread.priority = 4
+                thread.classified_message_id = thread.last_message_id
+                db.add(thread)
                 db.commit()
-                failed_count += 1
+                skipped_by_rules += 1
                 continue
             
-            first_msg = gmail_thread['messages'][0]
-            body = first_msg.get('body', '')
-            
-            classification, tokens = classify_thread(
-                thread.subject,
-                thread.sender,
-                body,
-                category_list
-            )
-            
-            thread.summary = classification.summary
-            thread.needs_reply = str(classification.needs_reply).lower()
-            thread.priority = str(classification.priority)
-            thread.confidence = str(classification.confidence)
-            thread.tokens = str(tokens)
-            
-            if classification.category == "Needs Review" or classification.confidence < 0.6:
-                thread.status = 'needs_review'
-            else:
-                thread.status = 'classified'
-            
-            thread.updated_at = datetime.now(timezone.utc)
-            
-            db.commit()
-            classified_count += 1
-            
-            logger.info(f"Classified thread {thread.id}: {classification.category}")
-            
-            if classified_count < len(threads):
-                sleep_duration = random.uniform(CLASSIFY_SLEEP_MIN, CLASSIFY_SLEEP_MAX)
-                sleep_fn(sleep_duration)
-        
-        except Exception as e:
-            logger.error(f"Error classifying thread {thread.id}: {str(e)}")
-            try:
-                thread.status = 'failed'
+            # Rule 2: from_me + already categorized
+            if thread.from_me and thread.category:
+                thread.needs_reply = False
+                thread.classified_message_id = thread.last_message_id
+                db.add(thread)
                 db.commit()
-                failed_count += 1
-            except:
+                skipped_by_rules += 1
+                continue
+            
+            # Collect for AI processing
+            if len(threads_to_process) < MAX_THREADS_PER_RUN:
+                threads_to_process.append(thread)
+        
+        # Count remaining after selection
+        all_pending = get_pending_threads(user.id, db)
+        remaining = len(all_pending) - len(threads_to_process)
+        
+        # Process with AI
+        for thread in threads_to_process:
+            try:
+                # Classify
+                triage = classify_thread(thread, user, db)
+                
+                if triage:
+                    # Rule 3: if no_reply, force needs_reply=False
+                    if is_no_reply(thread.from_me, thread.sender, {}):
+                        triage.needs_reply = False
+                    
+                    # Save results
+                    save_classification(thread, triage)
+                    thread.classified_message_id = thread.last_message_id
+                    db.add(thread)
+                    db.commit()
+                    classified += 1
+                else:
+                    # Classification returned None (shouldn't happen, but handle)
+                    thread.tries += 1
+                    db.add(thread)
+                    db.commit()
+                    failed += 1
+            
+            except (RateLimitError, APIConnectionError) as e:
+                logger.warning(f"Rate limit or connection error: {type(e).__name__}")
+                rate_limited = True
+                break  # Stop processing, don't increase tries
+            
+            except ReconnectNeeded as e:
+                logger.error(f"Reconnect needed: {e}")
+                raise HTTPException(status_code=401, detail="reconnect_needed")
+            
+            except Exception as e:
+                # Any other error: roll back, increment tries, continue
                 db.rollback()
+                thread.tries += 1
+                db.add(thread)
+                db.commit()
+                logger.error(f"Classification failed for thread {thread.id}: {type(e).__name__}")
+                failed += 1
     
-    logger.info(f"Classification complete: {classified_count} classified, {failed_count} failed")
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Pipeline error: {type(e).__name__}: {str(e)}")
+        raise HTTPException(status_code=500, detail="Classification failed")
+    
+    return {
+        "classified": classified,
+        "skipped_by_rules": skipped_by_rules,
+        "drafted": 0,  # Phase 5
+        "failed": failed,
+        "remaining": remaining,
+        "rate_limited": rate_limited,
+    }

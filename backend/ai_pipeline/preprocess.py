@@ -1,7 +1,8 @@
 import re
 import unicodedata
+import uuid
 from bs4 import BeautifulSoup
-from ai_pipeline.config import MAX_BODY_CHARS
+from ai_pipeline.config import LATEST_CHARS, EARLIER_CHARS
 
 
 def _looks_like_html(text: str) -> bool:
@@ -71,6 +72,11 @@ def _cut_quoted_and_signatures(text: str) -> str:
 
 
 def _redact(text: str) -> str:
+    """
+    Redact sensitive information:
+    - Long digit sequences as [REDACTED_NUMBER]
+    - Query strings from URLs (keep the base URL)
+    """
     def replace_code(match):
         pos = match.start()
         context_start = max(0, pos - 40)
@@ -81,20 +87,24 @@ def _redact(text: str) -> str:
             return '[REDACTED_CODE]'
         return match.group(0)
     
+    # Redact long digit sequences
     text = re.sub(r'\d{4,8}', replace_code, text)
     
+    # Redact long digit runs (phone-like patterns)
     text = re.sub(
         r'\d[\d\s\-]{11,17}\d',
         '[REDACTED_NUMBER]',
         text
     )
     
-    text = re.sub(r'\?[^\s]*', '', text)
+    # Strip query strings from URLs: (https?://[^\s?]+)\?\S* -> \1
+    text = re.sub(r'(https?://[^\s?]+)\?\S*', r'\1', text)
     
     return text
 
 
-def clean_email(raw: str) -> str:
+def clean_email(raw: str, max_chars: int = 8000) -> str:
+    """Clean email text: parse HTML, normalize, remove quotes, redact, truncate."""
     if not raw:
         return ''
     
@@ -107,7 +117,64 @@ def clean_email(raw: str) -> str:
     text = _cut_quoted_and_signatures(text)
     text = _redact(text)
     
-    if len(text) > MAX_BODY_CHARS:
-        text = text[:MAX_BODY_CHARS] + ' [truncated]'
+    if len(text) > max_chars:
+        text = text[:max_chars] + ' [truncated]'
     
     return text
+
+
+def wrap_email(text: str) -> str:
+    """Wrap email text with random ID to mark as untrusted external content."""
+    email_id = str(uuid.uuid4())[:8]
+    return f"<email_{email_id}>{text}</email_{email_id}>"
+
+
+def extract_message_text(messages: list[dict], user_email: str = None) -> str:
+    """
+    Extract email text from messages for classification.
+    
+    Strategy:
+    - Latest message up to LATEST_CHARS
+    - Earlier messages (oldest first) up to EARLIER_CHARS total
+    - Skip messages from the user
+    
+    Args:
+        messages: List of message dicts from get_thread
+        user_email: User email to skip their own messages
+        
+    Returns:
+        Combined email text, cleaned and wrapped
+    """
+    if not messages:
+        return ""
+    
+    # Separate messages: latest is last, earlier are the rest (oldest first)
+    latest_msg = messages[-1]
+    earlier_msgs = list(reversed(messages[:-1]))  # Reverse to get oldest first
+    
+    text_parts = []
+    
+    # Add latest message
+    latest_text = clean_email(latest_msg.get("body", ""), max_chars=LATEST_CHARS)
+    if latest_text:
+        text_parts.append(f"Latest: {latest_text}")
+    
+    # Add subject and sender
+    subject = latest_msg.get("subject", "")
+    sender = latest_msg.get("sender", "")
+    if subject or sender:
+        info = f"Subject: {subject}\nFrom: {sender}"
+        text_parts.insert(0, info)
+    
+    # Add earlier messages up to EARLIER_CHARS
+    earlier_chars_used = 0
+    for msg in earlier_msgs:
+        if earlier_chars_used >= EARLIER_CHARS:
+            break
+        msg_text = clean_email(msg.get("body", ""), max_chars=EARLIER_CHARS - earlier_chars_used)
+        if msg_text:
+            text_parts.append(f"Earlier: {msg_text}")
+            earlier_chars_used += len(msg_text)
+    
+    combined = "\n\n".join(text_parts)
+    return wrap_email(combined)
