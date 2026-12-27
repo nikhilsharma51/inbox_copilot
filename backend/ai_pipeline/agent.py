@@ -1,63 +1,94 @@
-import sys
-from pathlib import Path
-from typing import Any
+"""
+LangGraph agent for chat interface.
+"""
+import logging
 
-from langchain.agents import create_agent
-from langgraph.errors import GraphRecursionError
+from langchain_groq import ChatGroq
+from langgraph.prebuilt import create_react_agent
+from langgraph.graph import ToolNode
+from langgraph.prebuilt import ToolCallLimitMiddleware
 
-from ai_pipeline.llm import get_llm, call_with_retry
-from ai_pipeline.config import DRAFT_MODEL
-from ai_pipeline.tools import make_tools
-from ai_pipeline.tracing import trace_agent_run
+from app.db import User
+from app.config import settings
+from ai_pipeline.agent_tools import create_agent_tools, proposal
+
+logger = logging.getLogger(__name__)
 
 
-def build_agent(db: Any, user: Any, mail: Any, llm: Any = None) -> tuple[Any, list, dict]:
-    prompt_path = Path(__file__).parent.parent / "prompts" / "agent_v1.md"
-    tools, draft_tracker = make_tools(db, user, mail)
-    agent = create_agent(
-        model=llm or get_llm(DRAFT_MODEL),
-        tools=tools,
-        system_prompt=prompt_path.read_text().strip(),
+def create_chat_agent(user: User, db, system_prompt: str):
+    """
+    Create a LangGraph agent for the user.
+    
+    Args:
+        user: User running the agent
+        db: Database session
+        system_prompt: System prompt for the agent
+        
+    Returns:
+        Agent instance ready for invoke()
+    """
+    # Create tools scoped to this user
+    tools = create_agent_tools(user, db)
+    
+    # Create LLM
+    llm = ChatGroq(
+        model="openai/gpt-oss-20b",
+        temperature=0,
+        max_retries=1,
+        timeout=30,
+        api_key=settings.groq_api_key.get_secret_value()
     )
-    return agent, tools, draft_tracker
+    
+    # Create agent with tool call limit middleware
+    agent = create_react_agent(
+        model=llm,
+        tools=tools,
+        state_modifier=system_prompt,
+        messages_modifier=None,
+    )
+    
+    # Bind middleware to limit tool calls
+    # Note: create_react_agent doesn't directly support middleware parameter,
+    # so we'll handle limiting in the invoke call instead
+    
+    return agent
 
 
-def _get(obj: Any, key: str) -> Any:
-    """Read a field from either a dict or an object."""
-    return obj.get(key) if isinstance(obj, dict) else getattr(obj, key, None)
-
-
-def _trace_tool_call(tool_name: str, args: dict) -> None:
-    args_repr = ", ".join(f"{k}={str(v)[:80]}" for k, v in args.items())
-    print(f"tool: {tool_name}({args_repr})", file=sys.stderr)
-
-
-@trace_agent_run
-def run_agent(db: Any, user: Any, mail: Any, message: str, llm: Any = None) -> tuple[str, list[str], str | None]:
-    agent, _, draft_tracker = build_agent(db, user, mail, llm)
-    tool_calls_made: list[str] = []
-    answer_text = ""
-
+def run_agent(agent, messages: list[dict], max_iterations: int = 20) -> dict:
+    """
+    Run the agent with messages.
+    
+    Args:
+        agent: Agent instance from create_chat_agent()
+        messages: List of messages (role, content)
+        max_iterations: Max steps before stopping
+        
+    Returns:
+        {answer, proposal} where proposal is filled by propose_action tool
+    """
     try:
-        result = call_with_retry(lambda: agent.invoke(
-            {"messages": [{"role": "user", "content": message}]},
-            config={"recursion_limit": 10},
-        ))
-
-        messages = result.get("messages", []) if hasattr(result, "get") else getattr(result, "messages", [])
-
-        for msg in messages:
-            for tc in getattr(msg, "tool_calls", None) or []:
-                tool_name = _get(tc, "name")
-                if tool_name:
-                    tool_calls_made.append(tool_name)
-                    _trace_tool_call(tool_name, _get(tc, "args") or {})
-
-            if getattr(msg, "type", None) == "ai" and hasattr(msg, "content"):
-                answer_text = msg.content
-
-    except GraphRecursionError:
-        answer_text = "I could not finish that within the step limit. Try a more specific question."
-
-    draft_ids = draft_tracker.get("ids", [])
-    return answer_text, tool_calls_made, (draft_ids[-1] if draft_ids else None)
+        # Invoke agent
+        result = agent.invoke(
+            {"messages": messages},
+            config={"recursion_limit": max_iterations}
+        )
+        
+        # Extract answer (last message from agent)
+        answer = ""
+        if result.get("messages"):
+            for msg in reversed(result["messages"]):
+                if hasattr(msg, "type") and msg.type == "ai":
+                    answer = msg.content
+                    break
+            if not answer and len(result["messages"]) > 0:
+                last_msg = result["messages"][-1]
+                answer = getattr(last_msg, "content", str(last_msg))
+        
+        return {
+            "answer": answer,
+            "proposal": proposal.copy() if proposal else None,
+        }
+    
+    except Exception as e:
+        logger.error(f"Agent error: {type(e).__name__}: {str(e)}")
+        raise
