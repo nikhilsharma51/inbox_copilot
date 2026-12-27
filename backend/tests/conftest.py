@@ -1,25 +1,64 @@
+"""
+Pytest configuration for Phase 8 comprehensive tests.
+
+Sets TEST_DATABASE_URL before importing the app to ensure test isolation.
+"""
 import os
 import sys
-from pathlib import Path
 
-from dotenv import load_dotenv
+# MUST set before any app imports
+test_db_url = os.environ.get('TEST_DATABASE_URL', 'sqlite:///test_inbox.db')
+prod_db_url = os.environ.get('DATABASE_URL', '')
 
-backend_dir = Path(__file__).parent.parent
-env_file = backend_dir / ".env"
+# Abort if TEST_DATABASE_URL equals DATABASE_URL (safety check)
+if test_db_url and prod_db_url and test_db_url == prod_db_url:
+    raise RuntimeError(
+        "TEST_DATABASE_URL must be different from DATABASE_URL to prevent data loss!\n"
+        f"TEST_DATABASE_URL={test_db_url}\n"
+        f"DATABASE_URL={prod_db_url}"
+    )
 
-os.environ.setdefault("DATABASE_URL", "sqlite:///:memory:")
-os.environ.setdefault("GROQ_API_KEY", "test_key")
-os.environ.setdefault("GOOGLE_CLIENT_ID", "test_client_id")
-os.environ.setdefault("GOOGLE_CLIENT_SECRET", "test_client_secret")
-os.environ.setdefault("OAUTH_REDIRECT_URI", "http://localhost:8000/api/auth/callback")
-os.environ.setdefault("SESSION_SECRET", "test_session_secret_for_signing_sessions")
-os.environ.setdefault("FRONTEND_ORIGIN", "http://localhost:3000")
-os.environ.setdefault("MAILBOX_MODE", "fake")
-os.environ.setdefault("TOKEN_ENCRYPTION_KEY", "srWrhCu6XlhSER2abmn1rmbWD7VDYLIIsqyhOFkbkfs=")
+# Set test database URL
+os.environ['DATABASE_URL'] = test_db_url
+os.environ['MAILBOX_MODE'] = 'fake'  # Always use fake mail for tests
 
-if env_file.exists():
-    load_dotenv(env_file)
+# Now safe to import the app
+import pytest
+from app.db import Base, engine, SessionLocal
+from app.config import settings
 
-import importlib
-if 'app.config' in sys.modules:
-    importlib.reload(sys.modules['app.config'])
+
+@pytest.fixture(scope="session")
+def setup_test_db():
+    """Create test database and tables."""
+    # Drop and recreate all tables
+    Base.metadata.drop_all(engine)
+    Base.metadata.create_all(engine)
+    
+    yield
+    
+    # Cleanup after all tests
+    Base.metadata.drop_all(engine)
+
+
+@pytest.fixture
+def db():
+    """Provide a fresh database session for each test."""
+    # Create tables
+    Base.metadata.create_all(engine)
+    
+    # Create session
+    session = SessionLocal()
+    
+    yield session
+    
+    # Cleanup
+    session.close()
+    Base.metadata.drop_all(engine)
+
+
+def pytest_configure(config):
+    """Pytest hook for configuration."""
+    print(f"\n[TEST CONFIG]")
+    print(f"DATABASE_URL: {os.environ.get('DATABASE_URL')}")
+    print(f"MAILBOX_MODE: {os.environ.get('MAILBOX_MODE')}")
