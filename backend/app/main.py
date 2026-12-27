@@ -8,6 +8,7 @@ from app.config import settings
 from app.db import engine, Base
 from app.routes.auth import router as auth_router
 from app.routes.sync import router as sync_router
+from app.routes.drafts import router as drafts_router
 from ai_pipeline.pipeline import router as classify_router
 
 
@@ -36,9 +37,11 @@ def create_app() -> FastAPI:
     # Phase 2: Only auth router and /healthz
     # Phase 3: Add sync router
     # Phase 4: Add classify router
+    # Phase 5: Add drafts router
     app.include_router(auth_router)
     app.include_router(sync_router)
     app.include_router(classify_router)
+    app.include_router(drafts_router)
 
     @app.get("/healthz", response_class=PlainTextResponse)
     async def healthz():

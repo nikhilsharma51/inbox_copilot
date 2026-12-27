@@ -29,6 +29,69 @@ def get_pending_threads(user_id: str, db: Session, limit: int = 100) -> list[Thr
     ).limit(limit).all()
 
 
+def auto_draft_threads(user: User, db: Session) -> int:
+    """
+    Auto-draft eligible threads after classification.
+    
+    Eligible threads:
+    - classified, needs_reply=True, not from_me, not no_reply
+    - draft_status is empty OR (draft_message_id != last_message_id AND not draft_edited)
+    
+    Returns:
+        Count of threads drafted
+    """
+    from ai_pipeline.draft import generate_draft
+    from ai_pipeline.rules import is_no_reply
+    from ai_pipeline.config import MAX_DRAFTS_PER_RUN
+    
+    drafted = 0
+    
+    # Get eligible threads, ordered by priority (desc) then newest
+    eligible = db.query(Thread).filter(
+        Thread.user_id == user.id,
+        Thread.classified_message_id.isnot(None),  # Classified
+        Thread.needs_reply == True,  # Needs reply
+        Thread.from_me == False,  # Not from me
+    ).order_by(
+        Thread.priority.desc(),
+        Thread.last_message_at.desc()
+    ).limit(MAX_DRAFTS_PER_RUN).all()
+    
+    for thread in eligible:
+        # Check no_reply rule
+        if is_no_reply(thread.from_me, thread.sender, {}):
+            continue
+        
+        # Check draft eligibility
+        needs_draft = False
+        if not thread.draft_status:  # Empty status = no draft yet
+            needs_draft = True
+        elif thread.draft_message_id != thread.last_message_id and not thread.draft_edited:
+            # Draft is stale and not edited = can regenerate
+            needs_draft = True
+        
+        if not needs_draft:
+            continue
+        
+        # Generate draft
+        try:
+            body = generate_draft(thread, user, db)
+            if body:
+                thread.draft_body = body
+                thread.draft_status = "draft"
+                thread.draft_edited = False
+                thread.draft_message_id = thread.last_message_id
+                thread.gmail_draft_id = None
+                db.commit()
+                drafted += 1
+        except Exception as e:
+            # Log and continue - don't fail the whole run
+            logger.warning(f"Auto-draft failed for thread {thread.id}: {type(e).__name__}")
+            continue
+    
+    return drafted
+
+
 @router.post("/classify")
 def classify(user: User = Depends(current_user), db: Session = Depends(get_session)) -> dict:
     """
@@ -143,10 +206,15 @@ def classify(user: User = Depends(current_user), db: Session = Depends(get_sessi
         logger.error(f"Pipeline error: {type(e).__name__}: {str(e)}")
         raise HTTPException(status_code=500, detail="Classification failed")
     
+    # Auto-draft after classification (Phase 5)
+    drafted = 0
+    if not rate_limited:
+        drafted = auto_draft_threads(user, db)
+    
     return {
         "classified": classified,
         "skipped_by_rules": skipped_by_rules,
-        "drafted": 0,  # Phase 5
+        "drafted": drafted,
         "failed": failed,
         "remaining": remaining,
         "rate_limited": rate_limited,
